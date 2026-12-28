@@ -262,7 +262,7 @@ def test_kill_loses_no_acknowledged_command(make, tmp_path):
                                text=True, cwd=ROOT)
     for _ in range(40):
         process.stdout.readline()
-    os.kill(process.pid, signal.SIGKILL)
+    process.kill()
     acknowledged = [int(line) for line in process.stdout.read().split("\n")[:-1]] or [41]
     process.wait()
     engine = make(tmp_path / "hub.db")

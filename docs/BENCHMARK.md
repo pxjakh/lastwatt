@@ -59,9 +59,9 @@ Measured with 4 worker processes at once on 4 cores. "Proved optimal" is about w
 
 | Policy | p50 ms | p95 ms | max ms | over 3 s | Proved optimal |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Greedy, cloud budget 4 | 1.0 | 4.3 | 9.1 | 0 | not applicable |
-| Solver, no cloud budget | 32.3 | 65.1 | 119.7 | 0 | 1885 of 1885 (100.0%) |
-| LastWatt: solver, cloud budget 4 | 48.1 | 92.6 | 241.5 | 0 | 1858 of 1858 (100.0%) |
+| Greedy, cloud budget 4 | 0.9 | 3.5 | 6.5 | 0 | not applicable |
+| Solver, no cloud budget | 26.0 | 52.4 | 103.1 | 0 | 1885 of 1885 (100.0%) |
+| LastWatt: solver, cloud budget 4 | 39.9 | 74.9 | 193.3 | 0 | 1858 of 1858 (100.0%) |
 
 ### Meter alarm
 
@@ -75,7 +75,7 @@ One simulated reading a second. False alarms on healthy devices, with the noise 
 
 ### Run
 
-Python 3.13.18, ortools 9.15.6755, pydantic 2.14.4, 52.7 s in total. Digest of all untimed results: `6523822578119977e317fba95155b7f8a2db7dbc78697613fc443fa61f3ea6c4`.
+Python 3.13.18, ortools 9.15.6755, pydantic 2.14.4, 42.9 s in total. Digest of all untimed results: `6523822578119977e317fba95155b7f8a2db7dbc78697613fc443fa61f3ea6c4`.
 <!-- results:end -->
 
 ## Method

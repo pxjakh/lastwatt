@@ -134,8 +134,13 @@ class Drill:
             return "published", f"The published plan passes with {report.slack['battery_wh']} Wh to spare above the reserve."
         if s.proposal and check(problem, s.proposal.plan).safe:
             tell = [p["label"] for p in view["proposal"]["withdrawn"] if p["must_tell"]]
-            return "waiting", (f"The published plan no longer passes. A checked replacement is waiting, and {len(tell)} "
-                               f"must be told before it can be published: {', '.join(tell)}.")
+            refused = [p["label"] for p in view["people"] if p["id"] in view["proposal"]["unheard"]]
+            said = "The published plan no longer passes. A checked replacement is waiting."
+            if tell:
+                said += f" {len(tell)} must be told before it can be published: {', '.join(tell)}."
+            if refused:
+                said += f" It would refuse {', '.join(refused)}, so a person must decide."
+            return "waiting", said
         listed = {m["id"] for m in view["must_move"]}
         owed = {i for i in (plan.admitted if plan else ()) if s.people[i].request.tier <= VITAL and any(rows[i][s.now:])}
         if view["mode"] == "EMERGENCY" and owed <= listed:
@@ -154,7 +159,10 @@ class Drill:
         if self.engine.view()["published"] is None:
             if self.below_reserve():
                 raise NotApplicable("no plan can pass while the battery is below its reserve")
-            self.send("publish_plan", plan_id=self.propose()["id"])
+            first_plan = self.propose()
+            if first_plan["unheard"]:
+                raise NotApplicable("the first plan would refuse someone critical or essential, so a person must publish it")
+            self.send("publish_plan", plan_id=first_plan["id"])
             self.opening = "No plan was published yet, so the drill published one first. "
             if powered and not self.small():
                 s, rows = self.engine.state, published_rows(self.engine.state)

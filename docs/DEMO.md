@@ -5,12 +5,12 @@ The script takes 108 seconds at 150 words a minute. That is the slowest of three
 ## Before the judges arrive
 
 1. Install LastWatt as described in the [README](../README.md#quick-start). The demo needs no internet connection after that.
-2. Start with a fresh file: `LASTWATT_DB=demo.db .venv/bin/python -m lastwatt`
+2. Start with a fresh file. On Linux or macOS: `LASTWATT_DB=demo.db .venv/bin/python -m lastwatt`. In Windows PowerShell: `$env:LASTWATT_DB="demo.db"; .venv\Scripts\python -m lastwatt`
 3. Open http://127.0.0.1:8000 in a window of at least 1366 by 768 pixels, at 100% zoom. Sign in as `coordinator` with PIN `2468`.
 4. Do one full run. The first plan after a start is slower, because the solver has to load.
 5. Open the **Night** tab, press **Reset the demo night**, then **Yes, start again**. Go back to the **Plan** tab.
 6. Check that the screen says "11 people are waiting for an answer" and the time is 16:00.
-7. Save backup pictures of every step with `SCREENS=../demo-backup node tests/e2e/demo.mjs`, and keep the folder open in another window.
+7. Save backup pictures of every step with `SCREENS=../demo-backup node tests/e2e/demo.mjs`, or in PowerShell `$env:SCREENS="../demo-backup"; node tests/e2e/demo.mjs`, and keep the folder open in another window.
 8. Turn off notifications and screen sleep, and plug in the laptop.
 
 ## Opening hook, 30 seconds
@@ -56,5 +56,5 @@ After either drill, a new plan waits under the **Plan** tab. The published plan 
 | The header says "Backup plan" | The solver did not answer in time. Say so: the simpler planner made this plan and the checker passed it. Press **Make a plan** to ask the solver again |
 | The numbers differ from this script | Read out what is on the screen |
 | The fix takes several seconds | Keep talking: "It is trying battery sizes in steps of 100 watt hours." |
-| The laptop fails | Show the backup pictures and say the same words |
+| The laptop fails | Open https://lastwatt.onrender.com on any device, or show the backup pictures, and say the same words. Open the site a minute early, because the free server may be asleep |
 | You are past 1:20 and have not started the drill | Skip the log replay and go to the last line |

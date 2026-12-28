@@ -1,6 +1,7 @@
 """HTTP layer. Every route except login, health and tickets needs a signed-in coordinator."""
 import asyncio
 import json
+import mimetypes
 import os
 import threading
 import time
@@ -22,6 +23,10 @@ from .contracts import HTTP, ErrorCode, Refused
 from .demo import MOST_ENTRIES, DemoHubs
 from .engine import Engine
 from .supervisor import Supervisor
+
+# Windows takes these from its registry, where another program may have changed them. Browsers then refuse the page.
+for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg")):
+    mimetypes.add_type(kind, ending)
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_PIN = "2468"

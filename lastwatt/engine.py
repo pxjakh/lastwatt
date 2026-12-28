@@ -498,11 +498,12 @@ class Engine:
         state = self.state
         withdrawn = [i for i in promised if i not in plan.admitted]
         with trace.stage("policy") as note:
-            tell = [i for i in withdrawn if state.people[i].request.tier <= VITAL]
+            tell, unheard = [i for i in withdrawn if state.people[i].request.tier <= VITAL], self._unheard(state, plan)
+            said = [f"must be told first: {_names(state, tell)}"] if tell else []
+            said += [f"would be refused, so a person must decide: {_names(state, unheard)}"] if unheard else []
+            note["detail"] = "; ".join(said) or "nobody critical or essential loses a promise"
             if tell:
-                note.update(status="blocked", detail=f"must be told first: {_names(state, tell)}")
-            else:
-                note["detail"] = "nobody critical or essential loses a promise"
+                note["status"] = "blocked"
         command = json.dumps({"type": "make_plan"})
         self._commit(f"plan-{secrets.token_hex(8)}", sha(command), who, command,
                      [{"type": "plan_proposed", "plan": plan.model_dump(mode="json"), "withdrawn": withdrawn, "note": why}],
@@ -532,10 +533,7 @@ class Engine:
             trace.flush()
             try:
                 proposal = self.propose("system")
-                s = self.state
-                unheard = [i for i in proposal["refused"] if i in s.people and s.people[i].request.tier <= VITAL
-                           and self._status(s, i) == "waiting"]
-                if unheard or any(w["must_tell"] for w in proposal["withdrawn"]):
+                if proposal["unheard"] or any(w["must_tell"] for w in proposal["withdrawn"]):
                     return                            # bad news for someone vital needs a person to deliver it
                 self.submit({"idempotency_key": f"auto-{secrets.token_hex(8)}", "expected_version": proposal["version"],
                              "body": {"type": "publish_plan", "plan_id": proposal["id"]}}, "system")
@@ -554,10 +552,16 @@ class Engine:
             "id": p.id, "engine": p.plan.engine, "optimal": p.plan.optimal, "version": s.version,
             "gained": [i for i in p.plan.admitted if i not in promised],
             "refused": [i for i in s.people if i not in p.plan.admitted and i not in promised],
+            "unheard": self._unheard(s, p.plan),
             "withdrawn": [{"id": i, "label": r.label, "device": r.device, "tier": r.tier, "must_tell": r.tier <= VITAL}
                           for i in p.withdrawn for r in [s.people[i].request]],
             "curves": {"normal": list(report.normal), "worst": list(report.worst)}, "slack": report.slack,
             "rows": {i: list(row) for i, row in p.plan.x.items()}, "ms": self.plan_ms.get(p.id, {}), "note": p.note}
+
+    def _unheard(self, s, plan):
+        """Critical and essential people still waiting for an answer, whom this plan would refuse."""
+        return [i for i, p in s.people.items()
+                if p.request.tier <= VITAL and i not in plan.admitted and self._status(s, i) == "waiting"]
 
     def _status(self, s, i):
         if s.published is None or i not in s.published.plan.x:

@@ -113,7 +113,7 @@ login, health, demo and tickets. Sign-in: name `coordinator`, PIN from `LASTWATT
      "curves": {"past": [level at slots 0..now-1], "normal": [now..48], "worst": [now..48]},
      "check": {"safe","violations": [{"rule","who","label","slot","clock","margin"}],"slack": {"battery_wh","inverter_w","outlets"}},
      "published": null | {"id","engine","optimal"},
-     "proposal": null | {"id","engine","optimal","version","gained": [id],"refused": [id],
+     "proposal": null | {"id","engine","optimal","version","gained": [id],"refused": [id],"unheard": [id],
                          "withdrawn": [{"id","label","device","tier","must_tell": bool}],
                          "curves": {"normal","worst"},"slack","rows": {id: [48]}, "ms": {stage: ms}, "note": str | null},
      "must_move": [{"id","label","by": clock}],

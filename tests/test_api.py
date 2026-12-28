@@ -110,7 +110,7 @@ def test_answers_match_the_contract(client):
     assert set(view["check"]["slack"]) == {"battery_wh", "inverter_w", "outlets"}
     assert set(view["log"][0]) == {"seq", "who", "type", "hash"} and view["log"][0]["who"] == "coordinator"
     plan = client.post("/api/plans").json()
-    assert set(plan) == {"id", "engine", "optimal", "version", "gained", "refused", "withdrawn", "curves", "slack",
+    assert set(plan) == {"id", "engine", "optimal", "version", "gained", "refused", "unheard", "withdrawn", "curves", "slack",
                          "rows", "ms", "note"}
     assert client.get("/api/view").json()["proposal"] == plan
     assert set(client.get("/api/quote").json()) == {"wh", "served", "beyond_help"}

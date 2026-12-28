@@ -26,8 +26,9 @@ const freePort = () => new Promise((done) => {
 
 async function serve() {
   const folder = mkdtempSync(join(tmpdir(), 'lastwatt-')), port = await freePort();
-  const own = join(ROOT, '.venv/bin/python');
-  const python = process.env.PYTHON || (existsSync(own) ? own : 'python3');
+  const windows = process.platform === 'win32';
+  const own = join(ROOT, windows ? '.venv/Scripts/python.exe' : '.venv/bin/python');
+  const python = process.env.PYTHON || (existsSync(own) ? own : windows ? 'python' : 'python3');
   const child = spawn(python, ['-m', 'lastwatt'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), LASTWATT_DB: join(folder, 'hub.db'), LASTWATT_PIN: PIN } });
   const url = `http://127.0.0.1:${port}`;

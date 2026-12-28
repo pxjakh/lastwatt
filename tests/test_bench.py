@@ -119,8 +119,8 @@ def test_statistics():
 
 
 def test_published_page_matches_the_data():
-    results = json.loads(bench.JSON_PATH.read_text())
-    page = bench.PAGE_PATH.read_text()
+    results = json.loads(bench.JSON_PATH.read_text(encoding="utf-8"))
+    page = bench.PAGE_PATH.read_text(encoding="utf-8")
     assert bench.with_results(page, results) == page
     assert bench.digest(results) == results["digest"]
     assert all(results["results"]["policies"][k]["rejected_by_checker"] == 0 for k in bench.ROLLING)

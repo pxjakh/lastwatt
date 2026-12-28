@@ -71,12 +71,12 @@ function proposed(ctx) {
   const gained = who(p.gained), refused = who(p.refused), tell = p.withdrawn.filter((w) => w.must_tell), rest = p.withdrawn.filter((w) => !w.must_tell);
   const by = Object.fromEntries(view.must_move.map((m) => [m.id, m.by]));
   const yes = view.people.filter((x) => p.rows[x.id]?.some(Boolean)).length;
-  const lost = p.withdrawn.length;
-  const title = lost ? `${gained.length ? `Power for ${gained.length < 3 ? names(gained) : `${gained.length} more people`} means` : 'To stay safe,'} ${plural(lost, 'person loses', 'people lose')} theirs`
-    : `Power for ${yes} of ${view.people.length}. Nobody loses a promise.`;
+  const lost = p.withdrawn.length, unheard = who(p.unheard);
+  const title = lost ? `${gained.length ? `Power for ${gained.length < 3 ? names(gained) : `${gained.length} more people`} means` : 'To stay safe,'} ${plural(lost, 'person loses', 'people lose')} theirs${unheard.length ? `, and ${names(unheard)} gets a no` : ''}`
+    : `Power for ${yes} of ${view.people.length}. ${unheard.length ? `This says no to ${names(unheard)}.` : 'Nobody loses a promise.'}`;
   return {
     body: [
-      h('h2', { class: lost ? 'bad-text' : '' }, title),
+      h('h2', { class: lost || unheard.length ? 'bad-text' : '' }, title),
       p.note && h('p', { class: 'note' }, p.note),
       quoteBox(ctx),
       tell.length > 0 && h('fieldset', { class: 'tell' }, h('legend', {}, 'Tick each person once you have told them'),

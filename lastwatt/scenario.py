@@ -8,10 +8,15 @@ import unicodedata
 from .contracts import SLOTS, START_HOUR
 
 CLOUDS = (33, 36, 37)
-LIFE_SUPPORT = ("ventilat", "respirator", "bipap", "vadpump", "heartpump", "dialysis", "dialyser", "dialyzer",
+# Letters that give away a device which belongs in a hospital, with common misspellings and translations.
+LIFE_SUPPORT = ("ventilat", "ventillat", "ventalat", "ventilad", "respirator", "respirador", "bipap", "vadpump",
+                "heartpump", "heartmate", "ventricularassist", "dialysis", "dialisis", "dialyser", "dialyzer",
                 "lifesupport", "ironlung")
-# Short names count only as whole words, because they also hide inside people's names, such as Silva Dias.
-ACRONYM = re.compile(r"(?<![^\W_])(l[\W_]*v[\W_]*a[\W_]*d|e[\W_]*c[\W_]*m[\W_]*o)(?![^\W_])")
+SHORT = ("lvad", "ecmo", "bpap")      # short enough to turn up by chance where two words meet, as in "NEC monitor"
+ENDING = r"(?:s|ors?|eurs?|\d+)?"
+LONG_NAME = re.compile(f"(?:{'|'.join(LIFE_SUPPORT)}){ENDING}")
+SHORT_NAME = re.compile(f"(?:{'|'.join(SHORT)}){ENDING}")
+VAD = re.compile(r"(?:bi|[lrh])?vads?\d*")
 
 CATALOG = [
     {"device": "Oxygen concentrator", "watts": 300, "tier": 1, "need": {"kind": "block", "slots": 24}, "stay_slots": 26},
@@ -25,16 +30,39 @@ CATALOG = [
 ]
 
 
-def is_life_support(*texts):
-    """A safety net for devices that belong in a hospital. It ignores case, accents, spacing and look-alike
-    widths. It cannot know every product name, so the coordinator still has to ask."""
-    for text in texts:
-        plain = "".join(c for c in unicodedata.normalize("NFKD", text).lower()
-                        if unicodedata.category(c) not in ("Mn", "Cf"))
-        letters = "".join(c for c in plain if c.isalnum())
-        if any(word in letters for word in LIFE_SUPPORT) or ACRONYM.search(plain):
-            return True
-    return False
+def _words(text):
+    """Lower-case words without accents, invisible characters or look-alike widths."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text).lower() if unicodedata.category(c) not in ("Mn", "Cf"))
+    return re.findall(r"[^\W_]+", plain)
+
+
+def _runs(words):
+    """Every group of two or more neighbouring words, so that "L.V.A.D." and "Bi-PAP" can be read as one."""
+    return [words[i:j] for i in range(len(words)) for j in range(i + 2, len(words) + 1)]
+
+
+def _device_is_life_support(device):
+    words = _words(device)
+    return (any(name in "".join(words) for name in LIFE_SUPPORT)
+            or any(name in w.replace("salvador", "") for w in words for name in SHORT)
+            or any(VAD.fullmatch(w) for w in words)
+            or any(SHORT_NAME.fullmatch("".join(run)) for run in _runs(words)))
+
+
+def _label_is_life_support(label):
+    """Stricter about where words begin and end, because the letters also meet inside people's names:
+    Silva Dias, Gabi Papp, Lydia Lysis. An initial and a surname, L. Vad, is a name too, but L-VAD is not."""
+    words = _words(re.sub(r"\b([lL])-(?=[vV])", r"\1", unicodedata.normalize("NFKC", label)))
+    return (any(name in w for w in words for name in LIFE_SUPPORT)
+            or any(w.lstrip("0123456789").startswith(SHORT) or w.endswith("ecmo") for w in words)
+            or any(LONG_NAME.fullmatch("".join(run)) for run in _runs(words))
+            or any(SHORT_NAME.fullmatch("".join(run)) for run in _runs(words) if all(len(w) == 1 for w in run)))
+
+
+def is_life_support(device, label=""):
+    """A safety net for devices that belong in a hospital. It cannot know every product name, so the
+    coordinator still has to ask."""
+    return _device_is_life_support(device) or _label_is_life_support(label)
 
 
 def _p(label, device, watts, tier, arrive, depart, kind, slots, every=None):

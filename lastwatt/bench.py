@@ -488,8 +488,8 @@ def main():
     results = run(a.nights, a.seed, a.workers, a.meter_hours)
     print(render(results))
     if not a.dry_run:
-        JSON_PATH.write_text(json.dumps(results, indent=2) + "\n")
-        PAGE_PATH.write_text(with_results(PAGE_PATH.read_text(), results))
+        JSON_PATH.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+        PAGE_PATH.write_text(with_results(PAGE_PATH.read_text(encoding="utf-8"), results), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

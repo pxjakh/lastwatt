@@ -380,7 +380,7 @@ def test_malformed_plans(bad):
 
 
 def test_checker_shares_no_code_with_the_planners():
-    tree = ast.parse(Path(checker.__file__).read_text())
+    tree = ast.parse(Path(checker.__file__).read_text(encoding="utf-8"))
     imports = [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]
     assert [n.module for n in imports] == ["contracts"]
 
@@ -484,7 +484,7 @@ def test_checker_matches_the_reference_and_every_broken_copy_is_caught():
     seen = {rule for case in cases for rule, _, _ in case[2]}
     assert seen == set(Violation.model_fields["rule"].annotation.__args__) - {"MALFORMED"}
     assert sum(not case[2] for case in cases) > 300
-    source = Path(checker.__file__).read_text()
+    source = Path(checker.__file__).read_text(encoding="utf-8")
     for old, new in MUTANTS:
         assert source.count(old) == 1, old
         broken = types.ModuleType("lastwatt.broken_checker")

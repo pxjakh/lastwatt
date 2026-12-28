@@ -389,9 +389,11 @@ def test_reopening_in_the_middle_of_drills(make, tmp_path):
         engine.close()
 
 
-@pytest.mark.parametrize("how", [signal.SIGKILL, signal.SIGSTOP])
+@pytest.mark.parametrize("how", ["SIGKILL", "SIGSTOP"])
 def test_solver_process_is_attacked_from_outside(make, how):
     """Killed, or frozen by the system: the plan still comes, and so does the next one."""
+    if not hasattr(signal, how):
+        pytest.skip(f"this system has no {how}")
     solver = Supervisor(deadline=1.5)
     try:
         engine = make(solver=solver)
@@ -400,7 +402,7 @@ def test_solver_process_is_attacked_from_outside(make, how):
         worker = threading.Thread(target=lambda: box.append(engine.propose("coordinator", "hang")))
         worker.start()                                      # it is busy when the signal arrives
         time.sleep(0.2)
-        os.kill(victim, how)
+        os.kill(victim, getattr(signal, how))
         worker.join(10)
         assert box[0]["engine"] == "greedy" and solver.restarts == 1 and solver.plans.proc.pid != victim
         assert engine.propose("coordinator")["engine"] == "cp-sat"
