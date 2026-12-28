@@ -1,0 +1,441 @@
+{
+  "settings": {
+    "nights": 200,
+    "seed": 1000,
+    "gamma": 4,
+    "workers": 4,
+    "meter_hours": 2000,
+    "overload_trials_per_device": 50,
+    "banned_from_w": 1000
+  },
+  "results": {
+    "needs": [
+      667,
+      798,
+      736
+    ],
+    "over_budget_nights": 59,
+    "policies": {
+      "strip": {
+        "met": [
+          179,
+          338,
+          526
+        ],
+        "failed_without_upfront_no": [
+          488,
+          460,
+          210
+        ],
+        "blackout_nights": 153
+      },
+      "panel": {
+        "met": [
+          364,
+          351,
+          268
+        ],
+        "failed_without_upfront_no": [
+          303,
+          447,
+          468
+        ],
+        "blackout_nights": 84
+      },
+      "no_heaters": {
+        "met": [
+          384,
+          637,
+          384
+        ],
+        "failed_without_upfront_no": [
+          283,
+          161,
+          20
+        ],
+        "blackout_nights": 78
+      },
+      "greedy": {
+        "met": [
+          551,
+          639,
+          521
+        ],
+        "failed_without_upfront_no": [
+          16,
+          83,
+          49
+        ],
+        "blackout_nights": 8,
+        "broken": [
+          16,
+          86,
+          50
+        ],
+        "broken_by_arrival": [
+          4,
+          86,
+          47
+        ],
+        "broken_by_weather": [
+          12,
+          0,
+          3
+        ],
+        "broken_by_weather_within_budget": [
+          0,
+          0,
+          0
+        ],
+        "blackout_nights_within_budget": 0,
+        "plans": 1868,
+        "rejected_by_checker": 0
+      },
+      "nominal": {
+        "met": [
+          558,
+          656,
+          530
+        ],
+        "failed_without_upfront_no": [
+          58,
+          80,
+          80
+        ],
+        "blackout_nights": 20,
+        "broken": [
+          58,
+          80,
+          81
+        ],
+        "broken_by_arrival": [
+          0,
+          66,
+          60
+        ],
+        "broken_by_weather": [
+          58,
+          14,
+          21
+        ],
+        "broken_by_weather_within_budget": [
+          19,
+          3,
+          4
+        ],
+        "blackout_nights_within_budget": 6,
+        "plans": 1885,
+        "rejected_by_checker": 0,
+        "proved_optimal": 1885,
+        "fallbacks": 0
+      },
+      "robust": {
+        "met": [
+          593,
+          653,
+          519
+        ],
+        "failed_without_upfront_no": [
+          14,
+          88,
+          70
+        ],
+        "blackout_nights": 6,
+        "broken": [
+          14,
+          88,
+          70
+        ],
+        "broken_by_arrival": [
+          0,
+          86,
+          64
+        ],
+        "broken_by_weather": [
+          14,
+          2,
+          6
+        ],
+        "broken_by_weather_within_budget": [
+          0,
+          0,
+          0
+        ],
+        "blackout_nights_within_budget": 0,
+        "plans": 1858,
+        "rejected_by_checker": 0,
+        "proved_optimal": 1858,
+        "fallbacks": 0
+      }
+    },
+    "timing_ms": {
+      "greedy": {
+        "p50": 0.9,
+        "p95": 5.1,
+        "max": 21.8,
+        "over_3_s": 0
+      },
+      "nominal": {
+        "p50": 30.3,
+        "p95": 78.0,
+        "max": 185.1,
+        "over_3_s": 0
+      },
+      "robust": {
+        "p50": 45.6,
+        "p95": 110.0,
+        "max": 344.5,
+        "over_3_s": 0
+      }
+    },
+    "paired": {
+      "strip": {
+        "critical_met": {
+          "mean": 2.07,
+          "low": 1.86,
+          "high": 2.28,
+          "more": 146,
+          "same": 54,
+          "fewer": 0
+        },
+        "essential_met": {
+          "mean": 1.575,
+          "low": 1.325,
+          "high": 1.825,
+          "more": 119,
+          "same": 75,
+          "fewer": 6
+        },
+        "comfort_met": {
+          "mean": -0.035,
+          "low": -0.17,
+          "high": 0.105,
+          "more": 41,
+          "same": 115,
+          "fewer": 44
+        },
+        "critical_surprises": {
+          "mean": -2.37,
+          "low": -2.62,
+          "high": -2.125,
+          "more": 0,
+          "same": 53,
+          "fewer": 147
+        }
+      },
+      "panel": {
+        "critical_met": {
+          "mean": 1.145,
+          "low": 0.92,
+          "high": 1.365,
+          "more": 83,
+          "same": 113,
+          "fewer": 4
+        },
+        "essential_met": {
+          "mean": 1.51,
+          "low": 1.295,
+          "high": 1.73,
+          "more": 121,
+          "same": 79,
+          "fewer": 0
+        },
+        "comfort_met": {
+          "mean": 1.255,
+          "low": 1.095,
+          "high": 1.42,
+          "more": 145,
+          "same": 51,
+          "fewer": 4
+        },
+        "critical_surprises": {
+          "mean": -1.445,
+          "low": -1.715,
+          "high": -1.175,
+          "more": 3,
+          "same": 113,
+          "fewer": 84
+        }
+      },
+      "no_heaters": {
+        "critical_met": {
+          "mean": 1.045,
+          "low": 0.83,
+          "high": 1.26,
+          "more": 78,
+          "same": 114,
+          "fewer": 8
+        },
+        "essential_met": {
+          "mean": 0.08,
+          "low": -0.085,
+          "high": 0.245,
+          "more": 34,
+          "same": 137,
+          "fewer": 29
+        },
+        "comfort_met": {
+          "mean": 0.675,
+          "low": 0.53,
+          "high": 0.815,
+          "more": 109,
+          "same": 75,
+          "fewer": 16
+        },
+        "critical_surprises": {
+          "mean": -1.345,
+          "low": -1.61,
+          "high": -1.09,
+          "more": 3,
+          "same": 118,
+          "fewer": 79
+        }
+      },
+      "greedy": {
+        "critical_met": {
+          "mean": 0.21,
+          "low": 0.145,
+          "high": 0.275,
+          "more": 41,
+          "same": 157,
+          "fewer": 2
+        },
+        "essential_met": {
+          "mean": 0.07,
+          "low": -0.095,
+          "high": 0.235,
+          "more": 43,
+          "same": 135,
+          "fewer": 22
+        },
+        "comfort_met": {
+          "mean": -0.01,
+          "low": -0.1,
+          "high": 0.085,
+          "more": 33,
+          "same": 139,
+          "fewer": 28
+        },
+        "critical_surprises": {
+          "mean": -0.01,
+          "low": -0.05,
+          "high": 0.035,
+          "more": 4,
+          "same": 188,
+          "fewer": 8
+        }
+      },
+      "nominal": {
+        "critical_met": {
+          "mean": 0.175,
+          "low": 0.075,
+          "high": 0.285,
+          "more": 19,
+          "same": 173,
+          "fewer": 8
+        },
+        "essential_met": {
+          "mean": -0.015,
+          "low": -0.14,
+          "high": 0.115,
+          "more": 21,
+          "same": 149,
+          "fewer": 30
+        },
+        "comfort_met": {
+          "mean": -0.055,
+          "low": -0.14,
+          "high": 0.03,
+          "more": 17,
+          "same": 158,
+          "fewer": 25
+        },
+        "critical_surprises": {
+          "mean": -0.22,
+          "low": -0.335,
+          "high": -0.12,
+          "more": 0,
+          "same": 183,
+          "fewer": 17
+        }
+      }
+    },
+    "static": {
+      "problems": 200,
+      "proved_optimal": 200,
+      "rejected_by_checker": 0,
+      "greedy_admitted": [
+        627,
+        688,
+        449
+      ],
+      "solver_admitted": [
+        636,
+        723,
+        517
+      ],
+      "greedy_matches": 103,
+      "greedy_worse": 97,
+      "greedy_fewer_critical": 9
+    }
+  },
+  "meters": {
+    "readings_per_second": 1,
+    "noise": "Gaussian, 3 W + 5% of the declared draw",
+    "healthy": {
+      "noise_scale": 1.0,
+      "device_hours": 2000.0,
+      "false_alarms": 1,
+      "per_1000_h": 0.5,
+      "upper_95_per_1000_h": 2.79
+    },
+    "noisier": {
+      "noise_scale": 1.5,
+      "device_hours": 200.0,
+      "false_alarms": 73,
+      "per_1000_h": 365.0,
+      "upper_95_per_1000_h": 458.93
+    },
+    "overload": {
+      "10": {
+        "trials": 400,
+        "missed": 0,
+        "p50": 16,
+        "p95": 54,
+        "max": 120
+      },
+      "20": {
+        "trials": 400,
+        "missed": 0,
+        "p50": 7,
+        "p95": 15,
+        "max": 21
+      },
+      "50": {
+        "trials": 400,
+        "missed": 0,
+        "p50": 3,
+        "p95": 5,
+        "max": 6
+      }
+    }
+  },
+  "versions": {
+    "python": "3.13.18",
+    "machine": "x86_64",
+    "cores": 4,
+    "ortools": "9.15.6755",
+    "pydantic": "2.14.4"
+  },
+  "sha256": {
+    "planner.py": "55800044550033d52a6b81a29bc20149a27a52fdfaacae65f29eba179367162a",
+    "checker.py": "cdea0909785c69b7bcf2f8d98a972e42d2f32deabfcd3c45950db592bce75b71",
+    "fallback.py": "c441020ff438bed16896cc832bb22faa50ac448cb2b88b69bc29c2144d3969c3",
+    "meters.py": "4470b8ebd7a8875b07cbd2a0afc49e2b6beffabce44c73dbe708182dfdc8318e",
+    "scenario.py": "3127e656a1042fbd9cfebb0b505d0b162ed528d7c3cfc69f195dafa9d2d301ac",
+    "baselines.py": "95f7e72d984b19403a5102f74d02e39365713e82b6814e7256e07c2767392096",
+    "bench.py": "4b175a69ab2428a66b35f3c889fb9633fd42818df61ea8fed1e61aecc8030496"
+  },
+  "run_seconds": 53.8,
+  "digest": "6523822578119977e317fba95155b7f8a2db7dbc78697613fc443fa61f3ea6c4"
+}
