@@ -2,6 +2,8 @@
 
 LastWatt decides who can safely rely on one shared battery during a power cut. It gives each person a yes with times or a clear no, and it never publishes a plan until a separate checker has passed it.
 
+**[Try the live demo](https://lastwatt.onrender.com)**. You get your own private hub, no sign-in needed. The first visit after a quiet spell can take about a minute, because the free server has to wake up.
+
 ![The hub at 20:00: giving Grace power means four named people lose theirs, and the plan cannot be published until each has been told](docs/img/who-loses.png)
 
 ## The problem
