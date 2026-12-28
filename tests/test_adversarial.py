@@ -175,8 +175,10 @@ def test_a_meter_correction_also_ends_a_proposal(engine):
 
 def test_only_the_waiting_plan_can_be_published(engine):
     first, second = engine.propose("anna"), engine.propose("ben")
-    for plan_id in (first["id"], second["id"] + 1, 0, -1, 10 ** 30):
+    for plan_id in (first["id"], second["id"] + 1, 0):
         assert refusal(send, engine, "publish_plan", plan_id=plan_id) == ErrorCode.NOT_FOUND
+    for plan_id in (-1, 10 ** 30):
+        assert refusal(send, engine, "publish_plan", plan_id=plan_id) == ErrorCode.INVALID
     send(engine, "publish_plan", plan_id=second["id"])
     assert refusal(send, engine, "publish_plan", plan_id=second["id"]) == ErrorCode.NOT_FOUND
 

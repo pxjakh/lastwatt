@@ -34,7 +34,7 @@ A file has exactly one owner. Anyone who needs a change elsewhere asks its owner
     checker.check(problem: Problem, plan: Plan) -> Report
     planner.solve(problem, promised=(), limit=2.0, must_admit=None, polish=True) -> Plan      raises PlannerError
     fallback.greedy(problem, promised=()) -> Plan
-    quote.quote(problem) -> {"wh": int, "served": [id], "beyond_help": [id]}
+    quote.quote(problem, promised=()) -> {"wh": int, "served": [id], "beyond_help": [id]}
     supervisor.Supervisor(deadline=3.0): .plan(problem, promised, fault=None) .quote(problem) .restarts .close()   raises SolverDown
     meters.Meters: .sync({outlet: watts}) .read(outlet, seq, watts, at) -> corrected watts | None .silent(at) -> [outlet]
     reducer.apply(state, event) -> State, .fingerprint(state), .normalise(state) -> Problem, .published_plan(state), .published_rows(state)
@@ -147,6 +147,13 @@ login, health and tickets. Sign-in: name `coordinator`, PIN from `LASTWATT_PIN`,
 - A cycle need that has already missed a stretch cannot be promised again that night. Remove the person and add them again from now.
 - `beyond_help` means "still refused with 20 kWh more".
 - `outlet` is a person's smart plug number, not one of the hub's sockets.
+- `caught_by` can also be `none`, when the drill does not apply right now or nothing caught the fault.
+- Time cannot move past the arrival of a critical or essential person who has no published answer yet (`INVALID`).
+- Adding or removing a person also triggers automatic recovery, so a waiting replacement plan is remade, not dropped.
+- The quote keeps existing promises first, exactly as planning does.
+- At most 3 plans and 2 quotes are worked out at once over HTTP. More get `RATE_LIMITED`.
+- Commands use strict types: `"290"` and `true` are not numbers.
+- The log's hash chain reveals damage and simple edits. It is not proof against someone who can rewrite the whole file.
 - If the published plan survives an injected fault, the verdict says so. Nothing is changed for show.
 
 ## Chaos cases

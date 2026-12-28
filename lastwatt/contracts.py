@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+BIGGEST = 2**53     # largest whole number every JSON client can hold exactly
 SLOTS = 48          # half-hour slots, slot 0 starts at 16:00
 START_HOUR = 16
 
@@ -17,20 +18,25 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Exact(Strict):
+    """What a client sends. Numbers must be numbers: "290" and true are refused."""
+    model_config = ConfigDict(strict=True)
+
+
 # ---- what a device needs -------------------------------------------------------------
-class Block(Strict):
+class Block(Exact):
     """One unbroken run."""
     kind: Literal["block"] = "block"
     slots: int = Field(ge=1, le=SLOTS)
 
 
-class Total(Strict):
+class Total(Exact):
     """Any slots that add up."""
     kind: Literal["total"] = "total"
     slots: int = Field(ge=1, le=SLOTS)
 
 
-class Cycle(Strict):
+class Cycle(Exact):
     """At least `slots` powered in every stretch of `every` slots."""
     kind: Literal["cycle"] = "cycle"
     slots: int = Field(ge=1, le=SLOTS)
@@ -41,11 +47,11 @@ Need = Annotated[Union[Block, Total, Cycle], Field(discriminator="kind")]
 
 
 # ---- commands ------------------------------------------------------------------------
-class OpenOutage(Strict):
+class OpenOutage(Exact):
     type: Literal["open_outage"] = "open_outage"
 
 
-class AddRequest(Strict):
+class AddRequest(Exact):
     type: Literal["add_request"] = "add_request"
     label: str = Field(min_length=1, max_length=40)
     device: str = Field(min_length=1, max_length=40)
@@ -67,42 +73,42 @@ class AddRequest(Strict):
         return self
 
 
-class RemoveRequest(Strict):
+class RemoveRequest(Exact):
     type: Literal["remove_request"] = "remove_request"
     request_id: str
 
 
-class MeterReading(Strict):
+class MeterReading(Exact):
     type: Literal["meter_reading"] = "meter_reading"
     outlet: int = Field(ge=1, le=64)
-    seq: int = Field(ge=0)
+    seq: int = Field(ge=0, le=BIGGEST)
     watts: float = Field(ge=0, le=5000, allow_inf_nan=False)
 
 
-class SetForecast(Strict):
+class SetForecast(Exact):
     """How many remaining half-hours may turn cloudy."""
     type: Literal["set_forecast"] = "set_forecast"
     cloudy_slots: int = Field(ge=0, le=SLOTS)
 
 
-class ChangeBattery(Strict):
+class ChangeBattery(Exact):
     """Positive: a charged portable battery joins. Negative: a module fails."""
     type: Literal["change_battery"] = "change_battery"
     wh: int = Field(ge=-20_000, le=20_000)
 
 
-class ReadBattery(Strict):
+class ReadBattery(Exact):
     type: Literal["read_battery"] = "read_battery"
     percent: int = Field(ge=0, le=100)
 
 
-class PublishPlan(Strict):
+class PublishPlan(Exact):
     type: Literal["publish_plan"] = "publish_plan"
-    plan_id: int
+    plan_id: int = Field(ge=0, le=BIGGEST)
     told: list[str] = []
 
 
-class Advance(Strict):
+class Advance(Exact):
     type: Literal["advance"] = "advance"
     to: int = Field(ge=1, le=SLOTS)
 
@@ -114,10 +120,10 @@ CommandBody = Annotated[
 ]
 
 
-class Command(Strict):
+class Command(Exact):
     schema_version: Literal[1] = 1
     idempotency_key: str = Field(min_length=8, max_length=64)
-    expected_version: int | None = Field(default=None, ge=0)
+    expected_version: int | None = Field(default=None, ge=0, le=BIGGEST)
     body: CommandBody
 
     @model_validator(mode="after")

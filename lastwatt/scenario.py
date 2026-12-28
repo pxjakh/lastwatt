@@ -2,11 +2,13 @@
 fridge and infusion pump follow the University of Colorado Denver battery programme. The other
 figures are assumptions to edit on site."""
 import math
+import unicodedata
 
 from .contracts import SLOTS, START_HOUR
 
 CLOUDS = (33, 36, 37)
-BLOCKED = ("ventilator", "lvad", "heart pump", "ecmo", "dialysis", "life support")
+LIFE_SUPPORT = ("ventilat", "respirator", "bipap", "lvad", "vad pump", "heart pump", "ecmo", "dialysis", "dialyser",
+                "dialyzer", "life support", "iron lung")
 
 CATALOG = [
     {"device": "Oxygen concentrator", "watts": 300, "tier": 1, "need": {"kind": "block", "slots": 24}, "stay_slots": 26},
@@ -18,6 +20,13 @@ CATALOG = [
     {"device": "Kettle or soup warmer", "watts": 1000, "tier": 3, "need": {"kind": "total", "slots": 3}, "stay_slots": 8},
     {"device": "Space heater", "watts": 1500, "tier": 3, "need": {"kind": "total", "slots": 12}, "stay_slots": 26},
 ]
+
+
+def is_life_support(text):
+    """A safety net for devices that belong in a hospital. It ignores case, accents, spacing and look-alike
+    widths. It cannot know every product name, so the coordinator still has to ask."""
+    flat = "".join(c for c in unicodedata.normalize("NFKD", text).lower() if c.isalnum())
+    return any(word.replace(" ", "") in flat for word in LIFE_SUPPORT)
 
 
 def _p(label, device, watts, tier, arrive, depart, kind, slots, every=None):

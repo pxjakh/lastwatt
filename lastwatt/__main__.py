@@ -29,8 +29,15 @@ def main():
         sys.exit(str(err))
     shown = f"[{host}]" if ":" in host else host
     print(f"LastWatt is running at http://{shown}:{text}  (name: coordinator)", flush=True)
-    uvicorn.run(app, host=host, port=int(text), log_level="warning", timeout_graceful_shutdown=2)
 
+    class Server(uvicorn.Server):
+        async def shutdown(self, sockets=None):
+            app.state.stream.end()
+            await super().shutdown(sockets)
+
+    # Without proxy_headers=False a client could fake its address and dodge the PIN limit.
+    Server(uvicorn.Config(app, host=host, port=int(text), log_level="warning", timeout_graceful_shutdown=2,
+                          proxy_headers=False)).run()
 
 if __name__ == "__main__":        # the solver process imports this module again and must not start a second hub
     main()

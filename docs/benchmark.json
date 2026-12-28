@@ -170,21 +170,21 @@
     },
     "timing_ms": {
       "greedy": {
-        "p50": 0.9,
-        "p95": 5.1,
-        "max": 21.8,
+        "p50": 1.1,
+        "p95": 4.5,
+        "max": 9.2,
         "over_3_s": 0
       },
       "nominal": {
-        "p50": 30.3,
-        "p95": 78.0,
-        "max": 185.1,
+        "p50": 30.8,
+        "p95": 63.6,
+        "max": 107.0,
         "over_3_s": 0
       },
       "robust": {
-        "p50": 45.6,
-        "p95": 110.0,
-        "max": 344.5,
+        "p50": 47.7,
+        "p95": 92.0,
+        "max": 316.3,
         "over_3_s": 0
       }
     },
@@ -432,10 +432,10 @@
     "checker.py": "cdea0909785c69b7bcf2f8d98a972e42d2f32deabfcd3c45950db592bce75b71",
     "fallback.py": "c441020ff438bed16896cc832bb22faa50ac448cb2b88b69bc29c2144d3969c3",
     "meters.py": "4470b8ebd7a8875b07cbd2a0afc49e2b6beffabce44c73dbe708182dfdc8318e",
-    "scenario.py": "3127e656a1042fbd9cfebb0b505d0b162ed528d7c3cfc69f195dafa9d2d301ac",
+    "scenario.py": "0784d384771631417531ed86fdc4b8f032f0fe21fe0d4b0d88649965db7fce86",
     "baselines.py": "95f7e72d984b19403a5102f74d02e39365713e82b6814e7256e07c2767392096",
-    "bench.py": "4b175a69ab2428a66b35f3c889fb9633fd42818df61ea8fed1e61aecc8030496"
+    "bench.py": "3a18ac54623436a3aad7f1ed8d001b6552d3cfe8353a746b7a528f4c7d0fc297"
   },
-  "run_seconds": 53.8,
+  "run_seconds": 52.1,
   "digest": "6523822578119977e317fba95155b7f8a2db7dbc78697613fc443fa61f3ea6c4"
 }

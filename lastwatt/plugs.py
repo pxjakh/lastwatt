@@ -5,7 +5,7 @@ import random
 import secrets
 import threading
 
-from .contracts import Refused
+from .contracts import BIGGEST, Refused
 
 TYPICAL = 0.96            # devices usually draw a little less than their label says
 
@@ -44,7 +44,10 @@ class Plugs:
             if true is None or outlet in self.muted:
                 continue
             channel = self.engine.meters.channels.get(outlet)
-            seq = self._seq[outlet] = 1 + max(self._seq.get(outlet, 0), channel.seq if channel else 0)
+            seq = 1 + max(self._seq.get(outlet, 0), channel.seq if channel else 0)
+            if seq > BIGGEST:
+                continue                              # someone used up this outlet's numbers: it will go silent
+            self._seq[outlet] = seq
             watts = self._noise.gauss(true, 0.5 + 0.01 * true)
             try:
                 self.engine.submit({
@@ -56,12 +59,12 @@ class Plugs:
 
     def _loop(self):
         while not self._stop.wait(self.every):
-            try:
-                self.tick()
-                self.engine.check_meters()
-                self.engine.emit("meters", self.engine.meter_rows())
-            except Exception:                         # one bad second must not end the telemetry
-                logging.getLogger("lastwatt").exception("smart plug loop")
+            for step in (self.tick, self.engine.check_meters,
+                         lambda: self.engine.emit("meters", self.engine.meter_rows())):
+                try:
+                    step()
+                except Exception:                     # one bad step must not end the telemetry
+                    logging.getLogger("lastwatt").exception("smart plug loop")
 
     def start(self):
         if self._thread is None:

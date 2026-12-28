@@ -24,7 +24,7 @@ def _answer(job):
     from .quote import quote
     problem = Problem.model_validate(job["problem"])
     if job["kind"] == "quote":
-        return quote(problem)
+        return quote(problem, job["promised"])
     plan = solve(problem, job["promised"]).model_dump()
     if job["fault"] == "poison":
         _poison(problem, plan)
@@ -121,11 +121,11 @@ class Supervisor:
         job = {"kind": "plan", "problem": problem.model_dump(), "promised": tuple(promised), "fault": fault}
         return Plan.model_validate(self.plans.ask(job, self.deadline))
 
-    def quote(self, problem: Problem) -> dict:
+    def quote(self, problem: Problem, promised=()) -> dict:
         with self.lock:
             if self.quotes is None:                   # started when the first quote is asked for
                 self.quotes = _Lane()
-        return self.quotes.ask({"kind": "quote", "problem": problem.model_dump(), "promised": (), "fault": None},
+        return self.quotes.ask({"kind": "quote", "problem": problem.model_dump(), "promised": tuple(promised), "fault": None},
                                self.quote_deadline)
 
     def close(self):

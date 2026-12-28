@@ -93,14 +93,14 @@ taking the smallest needs first is optimal. The difficulty comes from fitting ne
 | Exact planner | Exponential in the worst case. O(people × T + T × Γ) variables |
 | Quote | One plan, then 8 yes/no solves |
 
-Planning time on one cloud core, eight random nights per size, both stages and the greedy starting plan included:
+Planning time on one cloud core, eight random nights per size, both stages and the greedy starting plan included.
+Reproduce with `python -m lastwatt.bench --scaling`:
 
-| People | Median | Slowest | Proven optimal |
-| --- | --- | --- | --- |
-| 12 | 0.24 s | 0.59 s | 8 of 8 |
-| 24 | 0.85 s | 1.67 s | 7 of 8 |
-| 40 | 1.90 s | 2.18 s | 2 of 8 |
-| 64 | 2.33 s | 2.58 s | 0 of 8, and 2 gave no answer |
+| People | Median | Slowest | Proven optimal | No answer |
+| --- | --- | --- | --- | --- |
+| 12 | 0.66 s | 0.89 s | 8 of 8 | 0 |
+| 24 | 0.87 s | 1.40 s | 8 of 8 | 0 |
+| 40 (the most a hub accepts) | 1.54 s | 2.35 s | 7 of 8 | 0 |
 
 The limit counts solver work, not clock time, so the same problem gives the same plan. The factor that turns
 seconds into work was measured on this one machine. On a much slower one the 3 s kill in `supervisor.py` can come first,
@@ -124,11 +124,10 @@ For each outlet with declared draw P and noise unit σ = 3 W + 5% of P:
 This is a one-sided CUSUM. One reading adds at most 5.5, so an alarm takes at least three high readings. The corrected
 draw is 1.05 × the median of the last five readings, never above 5000 W.
 
-Simulated with a vectorised copy of the formula and Gaussian noise with standard deviation σ:
+Measured by `python -m lastwatt.bench` with one simulated reading a second across the catalogue's devices:
 
-- 1 false alarm in 4,000 healthy device-hours at one reading a second (300 W device).
-- 20% overload, 20,000 runs per size: median 6 readings at 300 W and 14 at 40 W, and always within 60 from 40 W up.
-  At 20 W, 1.3% of runs took longer than 60. At 15 W, 23% did.
+- 1 false alarm in 2,000 healthy device-hours. With 1.5 times the assumed noise the rate is far higher: 73 in 200 hours.
+- A 20% overload was found after 7 readings (median) and 21 at most, in 400 trials.
 
 Below about 9 W a 20% overload is inside the drift allowance and is not found. It is under 2 W.
 

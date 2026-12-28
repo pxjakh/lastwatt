@@ -31,7 +31,7 @@ VITAL = 2                     # tiers 1 and 2: critical and essential
 MOST_PEOPLE = 40
 MOST_BATTERY = 200_000        # Wh, a sanity limit on what can be plugged together
 STALE_MARGIN = 5, 4           # a silent device is assumed to draw 25% more
-RECHECKED = {"set_forecast", "change_battery", "read_battery", "advance"}
+RECHECKED = {"set_forecast", "change_battery", "read_battery", "advance", "add_request", "remove_request"}
 TAGS = {"body", "need", "block", "total", "cycle"} | {      # steps in an error's path that are not field names
     kind.model_fields["type"].default for kind in get_args(get_args(CommandBody)[0])}
 
@@ -66,7 +66,7 @@ class Trace:
             note.update(status="blocked" if name == "policy" else "rejected", detail=err.message)
             raise
         except Exception as err:
-            note.update(status="rejected", detail=type(err).__name__)
+            note.update(status="rejected", detail=str(err) if isinstance(err, SolverDown) else type(err).__name__)
             raise
         finally:
             ms = round(1000 * (time.perf_counter() - start), 2)
@@ -283,11 +283,10 @@ class Engine:
 
     def _add_request(self, body):
         s = self.state
-        words = " ".join(re.findall(r"[a-z0-9]+", f"{body.device} {body.label}".lower()))
-        if any(blocked in words for blocked in scenario.BLOCKED):
+        if scenario.is_life_support(f"{body.device} {body.label}"):
             raise Refused(ErrorCode.NEEDS_HOSPITAL, "This device cannot depend on a shared battery. "
                                                     "Call emergency services and arrange a transfer now.")
-        if not body.label.strip() or not body.device.strip():
+        if not all(any(c.isprintable() and not c.isspace() for c in text) for text in (body.label, body.device)):
             raise Refused(ErrorCode.INVALID, "Give a name and a device.")
         if body.arrive < s.now:
             raise Refused(ErrorCode.INVALID, f"It is already {clock(s.now)}. Pick a later arrival time.")
@@ -345,6 +344,10 @@ class Engine:
             raise Refused(ErrorCode.NO_SAFE_PLAN, "Publish a plan before moving time forward.")
         if not f.report.safe:
             raise Refused(ErrorCode.UNSAFE_PLAN, "The published plan no longer passes the safety check. Publish a new plan first.")
+        late = [i for i, p in s.people.items() if p.request.tier <= VITAL and p.request.arrive < body.to
+                and self._status(s, i) == "waiting"]
+        if late:
+            raise Refused(ErrorCode.INVALID, f"{_names(s, late)} would arrive without an answer. Make and publish a plan first.")
         sun = []
         while s.now < body.to:
             t = s.now
@@ -507,6 +510,15 @@ class Engine:
         return True
 
     def _recover(self):
+        """Runs after a change is already saved, so a failure here must not look like a failed change."""
+        try:
+            self._replan_if_broken()
+        except Exception:
+            self.failed = True                        # shows as an emergency or a held plan, never as normal
+            logging.getLogger("lastwatt").exception("automatic recovery")
+            self._announce()
+
+    def _replan_if_broken(self):
         """If the published plan no longer passes, make a new one. Publish it only if nobody critical
         or essential loses a promise; otherwise leave it for a person."""
         for _ in range(3):
@@ -596,8 +608,9 @@ class Engine:
             "catalog": scenario.CATALOG, "log": log}
 
     def quote(self):
+        f = self.facts()
         try:
-            return self.supervisor.quote(self.facts().problem)
+            return self.supervisor.quote(f.problem, f.plan.admitted if f.plan else ())
         except SolverDown as err:
             raise Refused(ErrorCode.SOLVER_UNAVAILABLE, "The solver is not answering, so this figure is not "
                                                         "available. Try again in a moment.") from err

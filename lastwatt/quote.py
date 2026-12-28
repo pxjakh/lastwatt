@@ -22,13 +22,13 @@ def feasible(p: Problem, wh: int, want) -> bool:
         return False
 
 
-def quote(p: Problem) -> dict:
+def quote(p: Problem, promised=()) -> dict:
     """{wh, served, beyond_help}. beyond_help: refused even with 20 kWh more, for example because
     the inverter is full or the stay is too short. If the solver runs out of time on one size, that
     size counts as too small, so the answer can be larger than needed but never too small."""
     p = p.model_copy(update={"loads": tuple(d for d in p.loads if d.tier <= 2)})
     vital = [d.id for d in p.loads]
-    want = [i for i in vital if i in solve(with_battery(p, CEILING), polish=False).admitted]
+    want = [i for i in vital if i in solve(with_battery(p, CEILING), promised, polish=False).admitted]
     p = p.model_copy(update={"loads": tuple(d for d in p.loads if d.id in want)})
     lo, hi = -1, CEILING // STEP
     while hi - lo > 1:                        # more battery never hurts, so bisection is valid

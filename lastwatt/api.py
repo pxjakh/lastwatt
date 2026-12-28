@@ -5,7 +5,7 @@ import os
 import threading
 import time
 from collections import deque
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -124,6 +124,13 @@ class Broadcast:
             self.readers[queue] = asyncio.get_running_loop()
             return queue, [text for n, text in self.ring if after is not None and n > after]
 
+    def end(self):
+        """Close every open stream, so that a stopping server does not have to cut them off."""
+        with self.lock:
+            readers = list(self.readers.items())
+        for queue, loop in readers:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
     def leave(self, queue):
         with self.lock:
             self.readers.pop(queue, None)
@@ -147,6 +154,17 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
     engine.log.set_pin("coordinator", os.environ.get("LASTWATT_PIN") or DEFAULT_PIN)
     wrong, buckets, stream, drill = WrongPins(), Buckets(), Broadcast(), threading.Lock()
     engine.listen(stream.push)
+    solving = {"plan": threading.BoundedSemaphore(3), "quote": threading.BoundedSemaphore(2)}
+
+    @contextmanager
+    def seat(kind):
+        """Few solves may queue at once, so a flood of them cannot use up the server's threads."""
+        if not solving[kind].acquire(blocking=False):
+            raise Refused(ErrorCode.RATE_LIMITED, f"A {kind} is already being worked out. Try again in a moment.")
+        try:
+            yield
+        finally:
+            solving[kind].release()
 
     @asynccontextmanager
     async def lifespan(_):
@@ -156,7 +174,7 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
         await run_in_threadpool(engine.close)
 
     app = FastAPI(title="LastWatt", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine = engine
+    app.state.engine, app.state.stream = engine, stream
     app.add_middleware(SecurityHeaders)
 
     @app.exception_handler(Refused)
@@ -175,7 +193,10 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
 
     @app.exception_handler(Exception)
     async def broken(_, err):
-        return _error(ErrorCode.INTERNAL, "Something went wrong here and nothing was changed. Try again.")
+        answer = _error(ErrorCode.INTERNAL, "Something went wrong here. Check the screen before trying again.")
+        for name, value in HEADERS:                   # this answer is built outside the header middleware
+            answer.headers[name.decode()] = value.decode()
+        return answer
 
     def user(request: Request):
         name = engine.log.who(request.cookies.get("session"))
@@ -231,11 +252,13 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
 
     @app.post("/api/plans", dependencies=[Depends(same_site)])
     def plans(who=Depends(user)):
-        return JSONResponse(engine.propose(who), 201)
+        with seat("plan"):
+            return JSONResponse(engine.propose(who), 201)
 
     @app.get("/api/quote")
     def quote(_=Depends(user)):
-        return JSONResponse(engine.quote())
+        with seat("quote"):
+            return JSONResponse(engine.quote())
 
     @app.get("/api/compare")
     def compare(_=Depends(user)):
@@ -273,7 +296,7 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
     @app.get("/api/stream")
     async def events(request: Request, _=Depends(user)):
         last = request.headers.get("last-event-id", "")
-        queue, missed = stream.join(int(last) if last.isascii() and last.isdigit() else None)
+        queue, missed = stream.join(int(last) if last.isascii() and last.isdigit() and len(last) < 16 else None)
         token = request.cookies.get("session")
 
         async def lines():

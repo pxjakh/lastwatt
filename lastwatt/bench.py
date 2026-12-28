@@ -22,6 +22,7 @@ from .contracts import SLOTS, AddRequest, Load, Plan, Problem
 from .fallback import greedy
 from .meters import Meters
 from .planner import PlannerError, solve
+from . import scenario
 from .scenario import CATALOG, clear_sky
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -439,16 +440,51 @@ def with_results(page, results):
     return f"{before}{START}\n{render(results)}\n{END}{rest.split(END)[1]}"
 
 
+def scaling(sizes=(12, 24, 40), nights=8, seed=1000):
+    """Planning time as a hub grows. The demo needs are repeated with random stays; the hub grows with them."""
+    out = []
+    for size in sizes:
+        times, proved, failed = [], 0, 0
+        for n in range(nights):
+            rng, base, loads = random.Random(seed + n), scenario.hub(), []
+            for i in range(size):
+                need = scenario.PEOPLE[i % len(scenario.PEOPLE)]
+                shift = rng.randint(0, SLOTS - need["depart"])
+                loads.append(Load(id=f"p{i}", tier=need["tier"], watts=need["watts"], arrive=need["arrive"] + shift,
+                                  depart=need["depart"] + shift, need=need["need"], history=()))
+            grow = size / len(scenario.PEOPLE)
+            problem = Problem(now=0, cap=int(base["cap"] * grow), reserve=int(base["reserve"] * grow),
+                              inverter=int(base["inverter"] * grow), outlets=int(base["outlets"] * grow),
+                              soc=int(base["soc"] * grow), hi=tuple(int(w * grow) for w in base["hi"]),
+                              lo=tuple(int(w * grow) for w in base["lo"]), gamma=base["gamma"], loads=tuple(loads))
+            start = time.perf_counter()
+            try:
+                proved += solve(problem).optimal
+            except PlannerError:
+                failed += 1
+            times.append(time.perf_counter() - start)
+        times.sort()
+        out.append({"people": size, "median_s": round(times[len(times) // 2], 2), "slowest_s": round(times[-1], 2),
+                    "proved": proved, "no_answer": failed, "nights": nights})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="Compare LastWatt with what people do today.")
     ap.add_argument("--nights", type=int, default=200)
     ap.add_argument("--seed", type=int, default=1000)
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--meter-hours", type=int, default=2000)
+    ap.add_argument("--scaling", action="store_true", help="only measure planning time as the hub grows")
     ap.add_argument("--dry-run", action="store_true", help="print only, leave docs/ alone")
     a = ap.parse_args()
     if a.nights < 1 or a.workers < 1 or a.meter_hours < 1:
         ap.error("nights, workers and meter hours must be at least 1")
+    if a.scaling:
+        for row in scaling():
+            print("{people} people: median {median_s} s, slowest {slowest_s} s, proved optimal on {proved} of {nights}, "
+                  "no answer on {no_answer}".format(**row))
+        return
     results = run(a.nights, a.seed, a.workers, a.meter_hours)
     print(render(results))
     if not a.dry_run:

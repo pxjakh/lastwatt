@@ -1,0 +1,84 @@
+"""One test per problem found in the adversarial review."""
+import logging
+
+import pytest
+
+from lastwatt import scenario
+from lastwatt.checker import check
+from lastwatt.contracts import BIGGEST, Block, ErrorCode, Load
+from lastwatt.quote import quote
+from conftest import publish, reading, refusal, send
+
+GRACE = {k: v for k, v in scenario.GRACE.items() if k != "type"}
+
+
+def test_huge_sequence_number_is_refused(engine):
+    assert refusal(engine.submit, reading(1, 10**60, 70.0), "x") == ErrorCode.INVALID
+
+
+def test_last_allowed_sequence_number_silences_one_plug_only(engine):
+    publish(engine)
+    send(engine, "advance", to=8)
+    outlet = engine.powered()[0]
+    engine.submit(reading(outlet, BIGGEST, 1.0), "x")
+    before = engine.meters.accepted
+    engine.plugs.tick()
+    assert engine.meters.accepted == before + len(engine.powered()) - 1
+
+
+@pytest.mark.parametrize("watts", ["290", True])
+def test_numbers_must_be_numbers(engine, watts):
+    assert refusal(engine.submit, {"idempotency_key": "strict-number", "expected_version": engine.state.version,
+                                   "body": {**scenario.GRACE, "watts": watts}}, "x") == ErrorCode.INVALID
+
+
+def test_quote_keeps_existing_promises(engine):
+    """Two critical needs that cannot share the inverter: the earlier promise wins."""
+    problem = engine.facts().problem
+    kept = Load(id="kept", tier=1, watts=2000, arrive=0, depart=8, need=Block(slots=7), history=())
+    new = kept.model_copy(update={"id": "new", "need": kept.need.model_copy(update={"slots": 5})})
+    tight = problem.model_copy(update={"loads": (new, kept), "soc": 2000})
+    answer = quote(tight, ("kept",))
+    assert "kept" in answer["served"] and answer["beyond_help"] == ["new"]
+
+
+def test_failed_recovery_does_not_look_like_a_failed_change(engine, monkeypatch, caplog):
+    publish(engine)
+    version = engine.state.version
+    monkeypatch.setattr(engine, "propose", lambda *_: 1 / 0)
+    with caplog.at_level(logging.CRITICAL):
+        answer = send(engine, "change_battery", wh=-6000)
+    assert answer["version"] == version + 1
+    assert engine.view()["mode"] == "EMERGENCY"
+
+
+def test_new_arrival_does_not_drop_a_waiting_recovery_plan(engine):
+    publish(engine)
+    send(engine, "change_battery", wh=-5000)
+    assert engine.state.proposal
+    send(engine, "add_request", **GRACE)
+    assert engine.state.proposal and check(engine.facts().problem, engine.state.proposal.plan).safe
+
+
+@pytest.mark.parametrize("name", ["Heartpump", "Ventilateur", "Ventilatör", "\uff36entilator", "Ventil ator",
+                                  "Venti\u00adlator", "BiPAP", "Home dialysis machine"])
+def test_life_support_is_recognised_however_it_is_typed(name):
+    assert scenario.is_life_support(name)
+
+
+@pytest.mark.parametrize("name", [c["device"] for c in scenario.CATALOG])
+def test_catalogue_devices_are_not_life_support(name):
+    assert not scenario.is_life_support(name)
+
+
+def test_time_cannot_pass_a_critical_arrival_without_an_answer(engine):
+    publish(engine)
+    send(engine, "advance", to=8)
+    send(engine, "add_request", **GRACE)
+    assert refusal(send, engine, "advance", to=12) == ErrorCode.INVALID
+    send(engine, "advance", to=10)          # she has not arrived yet, so this is fine
+
+
+def test_invisible_names_are_refused(engine):
+    body = {**GRACE, "label": "\u200b"}
+    assert refusal(send, engine, "add_request", **body) == ErrorCode.INVALID

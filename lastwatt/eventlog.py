@@ -68,6 +68,7 @@ class EventLog:
     def append(self, seq, idem, digest, who, command, events, result, print_):
         """Commit entry `seq`. Fails if anyone else has already written that number."""
         with self.lock, self.db:
+            self.db.execute("BEGIN IMMEDIATE")        # another process cannot write between the read and the insert
             last = self.db.execute("SELECT seq,hash FROM log ORDER BY seq DESC LIMIT 1").fetchone() or (0, "")
             if last[0] != seq - 1:
                 raise CorruptLog(f"another process wrote entry {last[0]} to this log; stop one of them and restart")
