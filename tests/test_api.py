@@ -85,7 +85,17 @@ def test_every_error_code(client, supervisor, monkeypatch):
     client.app.state.engine.log.logout(client.cookies["session"])
     seen.add(code(client.get("/api/view")))
     seen |= {code(client.post("/api/login", json={**PIN, "pin": "0"})) for _ in range(6)}
-    assert seen == set(ErrorCode)
+    assert seen == set(ErrorCode) - {ErrorCode.INTERNAL}      # covered by the next test
+
+
+def test_unexpected_failure_hides_its_details(client, monkeypatch):
+    def fail():
+        raise RuntimeError("private detail")
+    monkeypatch.setattr(client.app.state.engine, "compare", fail)
+    monkeypatch.setattr(client._transport, "raise_server_exceptions", False)
+    answer = client.get("/api/compare")
+    assert answer.status_code == 500 and answer.json()["code"] == ErrorCode.INTERNAL
+    assert "private detail" not in answer.text
 
 
 def test_answers_match_the_contract(client):

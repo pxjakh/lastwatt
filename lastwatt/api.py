@@ -175,7 +175,7 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
 
     @app.exception_handler(Exception)
     async def broken(_, err):
-        return _error("INTERNAL", "Something went wrong here and nothing was changed. Try again.", 500)
+        return _error(ErrorCode.INTERNAL, "Something went wrong here and nothing was changed. Try again.")
 
     def user(request: Request):
         name = engine.log.who(request.cookies.get("session"))
