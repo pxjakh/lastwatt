@@ -2,13 +2,16 @@
 fridge and infusion pump follow the University of Colorado Denver battery programme. The other
 figures are assumptions to edit on site."""
 import math
+import re
 import unicodedata
 
 from .contracts import SLOTS, START_HOUR
 
 CLOUDS = (33, 36, 37)
-LIFE_SUPPORT = ("ventilat", "respirator", "bipap", "lvad", "vad pump", "heart pump", "ecmo", "dialysis", "dialyser",
-                "dialyzer", "life support", "iron lung")
+LIFE_SUPPORT = ("ventilat", "respirator", "bipap", "vadpump", "heartpump", "dialysis", "dialyser", "dialyzer",
+                "lifesupport", "ironlung")
+# Short names count only as whole words, because they also hide inside people's names, such as Silva Dias.
+ACRONYM = re.compile(r"(?<![^\W_])(l[\W_]*v[\W_]*a[\W_]*d|e[\W_]*c[\W_]*m[\W_]*o)(?![^\W_])")
 
 CATALOG = [
     {"device": "Oxygen concentrator", "watts": 300, "tier": 1, "need": {"kind": "block", "slots": 24}, "stay_slots": 26},
@@ -22,11 +25,16 @@ CATALOG = [
 ]
 
 
-def is_life_support(text):
+def is_life_support(*texts):
     """A safety net for devices that belong in a hospital. It ignores case, accents, spacing and look-alike
     widths. It cannot know every product name, so the coordinator still has to ask."""
-    flat = "".join(c for c in unicodedata.normalize("NFKD", text).lower() if c.isalnum())
-    return any(word.replace(" ", "") in flat for word in LIFE_SUPPORT)
+    for text in texts:
+        plain = "".join(c for c in unicodedata.normalize("NFKD", text).lower()
+                        if unicodedata.category(c) not in ("Mn", "Cf"))
+        letters = "".join(c for c in plain if c.isalnum())
+        if any(word in letters for word in LIFE_SUPPORT) or ACRONYM.search(plain):
+            return True
+    return False
 
 
 def _p(label, device, watts, tier, arrive, depart, kind, slots, every=None):

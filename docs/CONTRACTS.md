@@ -13,6 +13,7 @@ crosses a module: file ownership, function signatures, HTTP payloads, events and
 | Benchmark | `lastwatt/baselines.py`, `bench.py`, `docs/BENCHMARK.md`, `docs/benchmark.json`, `tests/test_bench.py` |
 | Screen | `web/*`, `tests/e2e/*` |
 | Resilience | `lastwatt/chaos.py`, `tests/test_chaos.py`, `tests/test_adversarial.py` |
+| Review | `tests/test_review_fixes.py` |
 | Pitch | `README.md`, `docs/DEMO.md`, `docs/JUDGE_QA.md` |
 
 A file has exactly one owner. Anyone who needs a change elsewhere asks its owner.
@@ -67,7 +68,7 @@ A plan from any source is stored as a proposal only if `Report.safe`.
 
 **Automatic recovery.** After a corrected draw, a forecast change, a battery change or a battery reading, if the published plan
 no longer passes, the engine proposes a new plan by itself. It publishes that plan by itself only when no critical or essential person
-loses a promise. Otherwise it waits for a person to publish.
+loses a promise and nobody critical or essential who is still waiting would be refused. Otherwise it waits for a person to publish.
 
 ## Modes
 

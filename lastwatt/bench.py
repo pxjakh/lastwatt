@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .baselines import play, restarts, step
 from .checker import battery_wh, check, need_met
-from .contracts import SLOTS, AddRequest, Load, Plan, Problem
+from .contracts import SLOTS, AddRequest, Load, Problem
 from .fallback import greedy
 from .meters import Meters
 from .planner import PlannerError, solve

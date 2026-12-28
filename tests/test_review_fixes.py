@@ -61,7 +61,8 @@ def test_new_arrival_does_not_drop_a_waiting_recovery_plan(engine):
 
 
 @pytest.mark.parametrize("name", ["Heartpump", "Ventilateur", "Ventilatör", "\uff36entilator", "Ventil ator",
-                                  "Venti\u00adlator", "BiPAP", "Home dialysis machine"])
+                                  "Venti\u00adlator", "BiPAP", "Home dialysis machine",
+                                  "LVAD", "L.V.A.D. charger", "Rosa LVAD", "ECMO"])
 def test_life_support_is_recognised_however_it_is_typed(name):
     assert scenario.is_life_support(name)
 
@@ -82,3 +83,20 @@ def test_time_cannot_pass_a_critical_arrival_without_an_answer(engine):
 def test_invisible_names_are_refused(engine):
     body = {**GRACE, "label": "\u200b"}
     assert refusal(send, engine, "add_request", **body) == ErrorCode.INVALID
+
+
+@pytest.mark.parametrize("name", ["Maria Silva Dias", "Elva Davis", "Joao da Silva dos Santos", "Salvador", "Cmor"])
+def test_nobody_is_refused_for_their_name(engine, name):
+    send(engine, "add_request", **{**GRACE, "label": name, "device": "Phone"})
+
+
+def test_recovery_never_refuses_a_waiting_critical_person_by_itself(engine):
+    for person in list(engine.state.people.values()):
+        if person.request.label != "Main hall":
+            send(engine, "remove_request", request_id=person.id)
+    send(engine, "change_battery", wh=4000)
+    publish(engine)
+    vera = send(engine, "add_request", **{**GRACE, "label": "Vera", "watts": 2990})["result"]["id"]
+    send(engine, "read_battery", percent=60)
+    assert next(p for p in engine.view()["people"] if p["id"] == vera)["status"] == "waiting"
+    assert refusal(send, engine, "advance", to=12) in (ErrorCode.INVALID, ErrorCode.UNSAFE_PLAN)

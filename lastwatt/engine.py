@@ -283,7 +283,7 @@ class Engine:
 
     def _add_request(self, body):
         s = self.state
-        if scenario.is_life_support(f"{body.device} {body.label}"):
+        if scenario.is_life_support(body.device, body.label):
             raise Refused(ErrorCode.NEEDS_HOSPITAL, "This device cannot depend on a shared battery. "
                                                     "Call emergency services and arrange a transfer now.")
         if not all(any(c.isprintable() and not c.isspace() for c in text) for text in (body.label, body.device)):
@@ -343,7 +343,8 @@ class Engine:
         if f.plan is None:
             raise Refused(ErrorCode.NO_SAFE_PLAN, "Publish a plan before moving time forward.")
         if not f.report.safe:
-            raise Refused(ErrorCode.UNSAFE_PLAN, "The published plan no longer passes the safety check. Publish a new plan first.")
+            raise Refused(ErrorCode.UNSAFE_PLAN, "The published plan no longer passes the safety check. Publish a new "
+                          "plan first. If none passes, move people out, add a battery or correct the battery reading.")
         late = [i for i, p in s.people.items() if p.request.tier <= VITAL and p.request.arrive < body.to
                 and self._status(s, i) == "waiting"]
         if late:
@@ -457,10 +458,10 @@ class Engine:
             why = why or f"The checker rejected the solver's plan ({self._why(report)})."
         return None, why
 
-    @staticmethod
-    def _why(report):
-        first = report.violations[0]
-        return first.rule + (f" for {first.who}" if first.who else "") + (
+    def _why(self, report):
+        first, people = report.violations[0], self.state.people
+        who = people[first.who].request.label if first.who in people else first.who
+        return first.rule + (f" for {who}" if who else "") + (
             f" at {clock(first.slot)}" if first.slot is not None else "")
 
     def propose(self, who, fault=None):
@@ -531,8 +532,11 @@ class Engine:
             trace.flush()
             try:
                 proposal = self.propose("system")
-                if any(w["must_tell"] for w in proposal["withdrawn"]):
-                    return
+                s = self.state
+                unheard = [i for i in proposal["refused"] if i in s.people and s.people[i].request.tier <= VITAL
+                           and self._status(s, i) == "waiting"]
+                if unheard or any(w["must_tell"] for w in proposal["withdrawn"]):
+                    return                            # bad news for someone vital needs a person to deliver it
                 self.submit({"idempotency_key": f"auto-{secrets.token_hex(8)}", "expected_version": proposal["version"],
                              "body": {"type": "publish_plan", "plan_id": proposal["id"]}}, "system")
                 return
