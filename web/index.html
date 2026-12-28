@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LastWatt</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<main id="sign-in" class="sign-in" hidden>
+  <form id="sign-in-form">
+    <h1>LastWatt</h1>
+    <p>Decides who can safely rely on one shared battery during a power cut.</p>
+    <label class="field"><span>Name</span><input id="name" value="coordinator" autocomplete="username" required></label>
+    <label class="field"><span>PIN</span><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <p id="sign-in-error" class="form-error" role="alert" hidden></p>
+    <button id="sign-in-button" class="primary wide" type="submit">Sign in</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand"><h1>LastWatt</h1><span id="hub"></span></div>
+    <div class="now"><span class="label">Time</span><b id="clock"></b></div>
+    <div class="battery"><span class="label">Battery</span><b id="percent"></b><span class="gauge" aria-hidden="true"><i id="level"></i></span><span id="energy"></span></div>
+    <div class="mode" role="status"><b id="mode"></b><span id="meaning"></span></div>
+    <div class="version"><span id="version"></span><code id="fingerprint"></code></div>
+    <button id="sign-out">Sign out</button>
+  </header>
+  <div id="offline" class="offline" role="alert" hidden><span id="offline-text"></span></div>
+
+  <section id="pipeline" class="pipeline" aria-label="Pipeline">
+    <div class="run-now"><span id="run-kind" class="label"></span><b id="run-title"></b>
+      <button id="history-button" aria-expanded="false" aria-controls="history">History</button></div>
+    <ol id="stages"></ol>
+    <div id="history" class="history" tabindex="0" role="region" aria-label="Pipeline history" hidden></div>
+  </section>
+
+  <main class="board">
+    <section id="chart" class="chart card" aria-label="Battery level">
+      <header><h2 id="chart-title"></h2>
+        <div class="tools"><button id="numbers" aria-pressed="false">Show numbers</button><button id="compare" aria-pressed="false">Compare</button></div></header>
+      <div class="axis-row">
+        <div id="chart-left" class="left"></div>
+        <div id="plot" class="plot"><svg id="chart-svg" role="img" tabindex="0"></svg></div>
+        <div id="chart-right" class="right"></div>
+      </div>
+      <div id="chart-table" class="chart-table" tabindex="0" role="region" aria-label="Battery level in numbers" hidden></div>
+    </section>
+
+    <aside class="side card">
+      <div class="tabs" role="tablist" aria-label="Actions">
+        <button role="tab" id="tab-plan" aria-controls="panel-plan" aria-selected="true">Plan</button>
+        <button role="tab" id="tab-people" aria-controls="panel-people" aria-selected="false" tabindex="-1">People</button>
+        <button role="tab" id="tab-night" aria-controls="panel-night" aria-selected="false" tabindex="-1">Night</button>
+        <button role="tab" id="tab-chaos" aria-controls="panel-chaos" aria-selected="false" tabindex="-1">Chaos</button>
+        <button role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false" tabindex="-1">Log</button>
+      </div>
+      <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close">Close</button></div>
+      <div id="panel-plan" class="panel" role="tabpanel" aria-labelledby="tab-plan"></div>
+      <div id="panel-people" class="panel" role="tabpanel" aria-labelledby="tab-people" hidden><div id="people-form"></div><div id="people-list"></div></div>
+      <div id="panel-night" class="panel" role="tabpanel" aria-labelledby="tab-night" hidden></div>
+      <div id="panel-chaos" class="panel" role="tabpanel" aria-labelledby="tab-chaos" hidden></div>
+      <div id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log" hidden></div>
+      <div id="plan-actions" class="actions"></div>
+      <div id="working" class="working" role="status"></div>
+    </aside>
+
+    <section class="timetable card" role="table" aria-label="Who has power, by half-hour">
+      <div class="row head" role="row">
+        <div role="columnheader">Name</div><div role="columnheader">Priority</div><div role="columnheader">Power</div>
+        <div role="columnheader" id="lanes" class="lanes"></div>
+        <div role="columnheader" class="live"><span>Draw / label</span><span>Drift</span></div>
+      </div>
+      <div id="rows" role="rowgroup"></div>
+    </section>
+  </main>
+
+  <dialog id="hospital" class="hospital" aria-labelledby="hospital-title">
+    <h2 id="hospital-title">Get this person to a hospital</h2>
+    <p id="hospital-text"></p>
+    <p>They were not added to the list. Stay with them until help arrives.</p>
+    <button id="hospital-close">I understand</button>
+  </dialog>
+</div>
+<noscript>LastWatt needs JavaScript to show live data.</noscript>
+</body>
+</html>
