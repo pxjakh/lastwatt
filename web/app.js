@@ -11,6 +11,7 @@ import * as log from './panel-log.js';
 import { planPanel } from './panel-plan.js';
 
 let view = null, stream = null, loading = null, again = false, busy = null, comparing = false;
+let demo = false;                 // a public demo has a start button in place of the PIN
 let told = new Set(), toldFor = null, quote = null, quoteFor = null, noticeTimer = null, retry = null;
 
 const MODES = {
@@ -20,6 +21,8 @@ const MODES = {
   FALLBACK: ['Backup plan', () => 'Made by the backup planner. It passed the check'],
   EMERGENCY: ['Emergency', () => 'No safe plan exists. Move people now'],
 };
+
+const DEMO_OVER = 'Your last demo night was cleared after a quiet spell. Start a new one.';
 
 // ---- messages
 function notice(text, kind = 'info') {
@@ -31,7 +34,7 @@ function notice(text, kind = 'info') {
 }
 
 async function failed(err) {
-  if (err.code === 'UNAUTHENTICATED') { signIn('You were signed out. Sign in again.'); return; }
+  if (err.code === 'UNAUTHENTICATED') { signIn(demo ? DEMO_OVER : 'You were signed out. Sign in again.'); return; }
   if (err.code === 'NEEDS_HOSPITAL') { $('hospital-text').textContent = err.message; $('hospital').showModal(); return; }
   await refresh().catch(() => {});
   if (err.code === 'STALE_VERSION') notice('Something changed while you were working. The screen now shows the newest state. Check it, then press the button again.', 'bad');
@@ -219,15 +222,18 @@ function signIn(message) {
   localStorage.removeItem('signed-in');
   $('app').hidden = true;
   $('sign-in').hidden = false;
-  $('sign-in-error').textContent = message || '';
-  $('sign-in-error').hidden = !message;
+  $('sign-in-form').hidden = demo;
+  $('demo-form').hidden = !demo;
+  const error = $(demo ? 'demo-error' : 'sign-in-error');
+  error.textContent = message || '';
+  error.hidden = !message;
   $('pin').value = '';
-  $('pin').focus();
+  $(demo ? 'demo-button' : 'pin').focus();
 }
 
 async function enter() {
   try { await get('/api/view').then((first) => { view = first; }); } catch (err) {
-    signIn(err.code === 'UNAUTHENTICATED' ? 'Sign in again.' : err.message);
+    signIn(err.code !== 'UNAUTHENTICATED' ? err.message : demo ? DEMO_OVER : 'Sign in again.');
     return;
   }
   localStorage.setItem('signed-in', 'yes');                    // only a hint to skip the form; the cookie is what counts
@@ -237,7 +243,7 @@ async function enter() {
   connect();
 }
 
-function start() {
+async function start() {
   chart.start();
   pipeline.start();
   people.start(actions);
@@ -256,6 +262,12 @@ function start() {
     catch (err) { signIn(err.message); }
     $('sign-in-button').disabled = false;
   });
+  $('demo-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('demo-button').disabled = true;
+    try { await post('/api/demo'); await enter(); } catch (err) { signIn(err.message); }
+    $('demo-button').disabled = false;
+  });
   const tabs = [...document.querySelectorAll('[role=tab]')];
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => show(tab.id.slice(4)));
@@ -268,6 +280,8 @@ function start() {
       next.focus();
     });
   });
+  demo = await get('/api/demo').then((answer) => answer.demo, () => false);
+  if (demo) $('sign-out').textContent = 'Leave the demo';
   if (localStorage.getItem('signed-in')) enter(); else signIn();
 }
 

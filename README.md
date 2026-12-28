@@ -66,7 +66,16 @@ Open http://127.0.0.1:8000 and sign in as `coordinator` with PIN `2468`. Press *
 | --- | --- | --- |
 | `LASTWATT_PIN` | `2468` | Coordinator's PIN. The hub will not listen beyond this computer until you change it |
 | `LASTWATT_DB` | `lastwatt.db` | File that holds the log |
+| `LASTWATT_DEMO` | off | `1` runs the public demo below, which ignores the two settings above |
 | `HOST`, `PORT` | `127.0.0.1`, `8000` | Address to listen on |
+
+### Public demo
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pxjakh/lastwatt)
+
+With `LASTWATT_DEMO=1` there is no PIN. Every visitor gets a private hub with invented people, so strangers cannot see or disturb each other. Hubs live in memory and are thrown away when a visitor leaves, when the server restarts, or when up to 20 are open and one has been left alone. The solver gets 10 seconds instead of 3, because free servers are slow.
+
+[`render.yaml`](render.yaml) sets this up on Render's free plan. A free server sleeps after 15 minutes without visitors and takes about a minute to wake.
 
 ### Docker
 
@@ -80,6 +89,7 @@ docker run --rm -e LASTWATT_PIN=choose-your-own -p 127.0.0.1:8000:8000 -v lastwa
 ```sh
 .venv/bin/python -m pytest -q                        # about 3 minutes
 node tests/e2e/demo.mjs                              # whole demo in a real browser
+node tests/e2e/public.mjs https://your-demo.example  # two visitors on a public demo
 .venv/bin/python -m lastwatt.bench --dry-run         # 200 nights, 1 to 2 minutes
 .venv/bin/python -m lastwatt.bench --scaling         # planning time up to 40 people
 ```
@@ -98,6 +108,7 @@ The browser test needs Node.js and Playwright: `npm install -g playwright`, then
 | `lastwatt/chaos.py` | Ten fault drills |
 | `lastwatt/bench.py`, `baselines.py` | Benchmark and the policies it compares |
 | `lastwatt/api.py`, `web/` | HTTP server and the screen, in plain JavaScript |
+| `lastwatt/demo.py`, `render.yaml` | Public demo with a private hub for each visitor |
 | `tests/` | Python tests, and the browser test in `tests/e2e/` |
 | `docs/` | [Maths](docs/ALGORITHM.md), [benchmark](docs/BENCHMARK.md), [contracts](docs/CONTRACTS.md), [demo script](docs/DEMO.md), [questions and answers](docs/JUDGE_QA.md) |
 
@@ -108,7 +119,7 @@ The browser test needs Node.js and Playwright: `npm install -g playwright`, then
 - **Not medical advice.** A person decides how important each need is, and LastWatt cannot tell if that is wrong.
 - **Limited weather.** More cloudy half-hours than planned for, or darker ones, can still break a promise.
 - **Limited log security.** The log's hash chain reveals damage and simple edits. It does not stop someone who can rewrite the whole file.
-- **Local use.** The server speaks plain HTTP. Do not put it on the open internet.
+- **Local use.** The server speaks plain HTTP. Do not put a real hub on the open internet. Only the demo mode is meant for that, behind a host that adds HTTPS.
 
 ## Third-party software
 

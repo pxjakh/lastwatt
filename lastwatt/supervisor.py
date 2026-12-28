@@ -6,7 +6,7 @@ import time
 
 from .contracts import Plan, Problem
 
-START_LIMIT = 30.0        # seconds a new process may take to load the solver
+START_LIMIT = 30.0        # default seconds a new process may take to load the solver
 
 
 def _poison(problem, plan):
@@ -56,7 +56,8 @@ class SolverDown(RuntimeError):
 class _Lane:
     """One child process that answers one job at a time."""
 
-    def __init__(self):
+    def __init__(self, start_limit=START_LIMIT):
+        self.start_limit = start_limit
         self.lock, self.restarts, self.closed = threading.Lock(), 0, False
         self._start()
 
@@ -82,7 +83,7 @@ class _Lane:
                 raise SolverDown("the solver has been shut down")
             try:
                 if not self.ready:                    # start-up is not charged to the job
-                    if not self.pipe.poll(START_LIMIT):
+                    if not self.pipe.poll(self.start_limit):
                         raise SolverDown("the solver process did not start")
                     self.pipe.recv()
                     self.ready = True
@@ -109,9 +110,9 @@ class _Lane:
 class Supervisor:
     """Plans and quotes run in separate processes, so a slow quote never delays an urgent plan."""
 
-    def __init__(self, deadline=3.0, quote_deadline=15.0):
-        self.deadline, self.quote_deadline = deadline, quote_deadline
-        self.plans, self.quotes, self.lock = _Lane(), None, threading.Lock()
+    def __init__(self, deadline=3.0, quote_deadline=15.0, start_limit=START_LIMIT):
+        self.deadline, self.quote_deadline, self.start_limit = deadline, quote_deadline, start_limit
+        self.plans, self.quotes, self.lock = _Lane(start_limit), None, threading.Lock()
 
     @property
     def restarts(self):
@@ -124,7 +125,7 @@ class Supervisor:
     def quote(self, problem: Problem, promised=()) -> dict:
         with self.lock:
             if self.quotes is None:                   # started when the first quote is asked for
-                self.quotes = _Lane()
+                self.quotes = _Lane(self.start_limit)
         return self.quotes.ask({"kind": "quote", "problem": problem.model_dump(), "promised": tuple(promised), "fault": None},
                                self.quote_deadline)
 

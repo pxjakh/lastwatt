@@ -9,7 +9,7 @@ crosses a module: file ownership, function signatures, HTTP payloads, events and
 | --- | --- |
 | Architecture | `lastwatt/contracts.py`, `docs/CONTRACTS.md`, `requirements.txt`, `.gitignore` |
 | Algorithm | `lastwatt/checker.py`, `planner.py`, `fallback.py`, `quote.py`, `meters.py`, `docs/ALGORITHM.md`, `tests/test_core.py`, `tests/test_meters.py` |
-| Backend | `lastwatt/reducer.py`, `eventlog.py`, `supervisor.py`, `engine.py`, `scenario.py`, `plugs.py`, `api.py`, `__main__.py`, `Dockerfile`, `tests/test_engine.py`, `tests/test_api.py`, `tests/conftest.py` |
+| Backend | `lastwatt/reducer.py`, `eventlog.py`, `supervisor.py`, `engine.py`, `scenario.py`, `plugs.py`, `api.py`, `demo.py`, `__main__.py`, `Dockerfile`, `.dockerignore`, `render.yaml`, `tests/test_engine.py`, `tests/test_api.py`, `tests/test_demo.py`, `tests/conftest.py` |
 | Benchmark | `lastwatt/baselines.py`, `bench.py`, `docs/BENCHMARK.md`, `docs/benchmark.json`, `tests/test_bench.py` |
 | Screen | `web/*`, `tests/e2e/*` |
 | Resilience | `lastwatt/chaos.py`, `tests/test_chaos.py`, `tests/test_adversarial.py` |
@@ -83,11 +83,13 @@ loses a promise and nobody critical or essential who is still waiting would be r
 ## HTTP
 
 Errors are always `{"code": ErrorCode, "message": str}` with the status in `contracts.HTTP`. All routes need the session cookie except
-login, health and tickets. Sign-in: name `coordinator`, PIN from `LASTWATT_PIN`, default `2468`.
+login, health, demo and tickets. Sign-in: name `coordinator`, PIN from `LASTWATT_PIN`, default `2468`.
 
 | Route | Body | Answer |
 | --- | --- | --- |
 | `GET /api/health` | | `{"ok": true}` |
+| `GET /api/demo` | | `{"demo": bool}`, whether this server is the public demo |
+| `POST /api/demo` | | Demo only: status 201, `{"name"}` and a cookie for a private hub. Otherwise `NOT_FOUND` |
 | `POST /api/login` | `{"name","pin"}` | `{"name"}` and an HttpOnly, SameSite=Strict cookie. 5 wrong PINs a minute, then `RATE_LIMITED` |
 | `POST /api/logout` | | `{"ok": true}` |
 | `GET /api/view` | | View |
@@ -153,6 +155,8 @@ login, health and tickets. Sign-in: name `coordinator`, PIN from `LASTWATT_PIN`,
 - Adding or removing a person also triggers automatic recovery, so a waiting replacement plan is remade, not dropped.
 - The quote keeps existing promises first, exactly as planning does.
 - At most 3 plans and 2 quotes are worked out at once over HTTP. More get `RATE_LIMITED`.
+- With `LASTWATT_DEMO=1` each cookie opens its own in-memory hub. All hubs share one solver with a 10 s limit, and sandbox drills use it too. At most 8 plans
+  and 4 quotes run or wait at once, a hub takes 5 commands a second (burst 30) and 500 log entries, and `POST /api/login` is `NOT_FOUND`.
 - Commands use strict types: `"290"` and `true` are not numbers.
 - The log's hash chain reveals damage and simple edits. It is not proof against someone who can rewrite the whole file.
 - If the published plan survives an injected fault, the verdict says so. Nothing is changed for show.

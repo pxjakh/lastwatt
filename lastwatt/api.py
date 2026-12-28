@@ -7,7 +7,7 @@ import time
 from collections import deque
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Request
@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from .contracts import HTTP, ErrorCode, Refused
+from .demo import MOST_ENTRIES, DemoHubs
 from .engine import Engine
 from .supervisor import Supervisor
 
@@ -90,6 +91,20 @@ class Buckets:
                 raise Refused(ErrorCode.RATE_LIMITED, "Too many commands at once. Slow down a little.")
 
 
+class Hub:
+    """One night and everything the server keeps beside it."""
+
+    def __init__(self, engine, buckets=None):
+        self.engine, self.stream, self.buckets, self.drill = engine, Broadcast(), buckets or Buckets(), threading.Lock()
+        engine.listen(self.stream.push)
+
+
+class Visit(NamedTuple):
+    """A signed-in request: which hub it is for and who sent it."""
+    hub: Hub
+    who: str
+
+
 class Broadcast:
     """Fans engine events out to open streams and keeps the last 500 for screens that reconnect.
     Meter snapshots carry no id and are not kept: the next one is a second away."""
@@ -149,12 +164,20 @@ def _error(code, message, status=None):
     return JSONResponse({"code": code, "message": message}, status or HTTP[code])
 
 
-def create_app(db_path=None, start_plugs=True, supervisor=None):
-    engine = Engine(db_path or os.environ.get("LASTWATT_DB") or "lastwatt.db", supervisor)
-    engine.log.set_pin("coordinator", os.environ.get("LASTWATT_PIN") or DEFAULT_PIN)
-    wrong, buckets, stream, drill = WrongPins(), Buckets(), Broadcast(), threading.Lock()
-    engine.listen(stream.push)
-    solving = {"plan": threading.BoundedSemaphore(3), "quote": threading.BoundedSemaphore(2)}
+def demo_wanted():
+    return os.environ.get("LASTWATT_DEMO") == "1"
+
+
+def create_app(db_path=None, start_plugs=True, supervisor=None, demo=None):
+    """One hub behind a PIN, or with LASTWATT_DEMO=1 a private throwaway hub for every visitor."""
+    demos = main = None
+    if demo_wanted() if demo is None else demo:
+        demos = DemoHubs(lambda engine: Hub(engine, Buckets(rate=5.0, burst=30.0)), supervisor, start_plugs)
+    else:
+        main = Hub(Engine(db_path or os.environ.get("LASTWATT_DB") or "lastwatt.db", supervisor))
+        main.engine.log.set_pin("coordinator", os.environ.get("LASTWATT_PIN") or DEFAULT_PIN)
+    wrong = WrongPins()
+    solving = {"plan": threading.BoundedSemaphore(8 if demos else 3), "quote": threading.BoundedSemaphore(4 if demos else 2)}
 
     @contextmanager
     def seat(kind):
@@ -168,13 +191,13 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
 
     @asynccontextmanager
     async def lifespan(_):
-        if start_plugs:
-            engine.plugs.start()
+        if main and start_plugs:
+            main.engine.plugs.start()
         yield
-        await run_in_threadpool(engine.close)
+        await run_in_threadpool(demos.close if demos else main.engine.close)
 
     app = FastAPI(title="LastWatt", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine, app.state.stream = engine, stream
+    app.state.engine, app.state.stream, app.state.demos = main and main.engine, demos or main.stream, demos
     app.add_middleware(SecurityHeaders)
 
     @app.exception_handler(Refused)
@@ -198,11 +221,29 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
             answer.headers[name.decode()] = value.decode()
         return answer
 
-    def user(request: Request):
-        name = engine.log.who(request.cookies.get("session"))
-        if name is None:
+    def signed_in(token, touch=True):
+        if demos:
+            hub = demos.find(token, touch)
+            return hub and Visit(hub, "coordinator")
+        name = main.engine.log.who(token)
+        return name and Visit(main, name)
+
+    def user(request: Request) -> Visit:
+        visit = signed_in(request.cookies.get("session"))
+        if visit is None:
             raise Refused(ErrorCode.UNAUTHENTICATED, "Sign in first.")
-        return name
+        return visit
+
+    def roomy(at: Visit):
+        """A demo hub lives in memory, so its log may not grow for ever."""
+        if demos and at.hub.engine.state.version >= MOST_ENTRIES:
+            raise Refused(ErrorCode.RATE_LIMITED, "This demo night is full. Leave the demo and start a new one.")
+
+    def with_cookie(answer, request, token):
+        # Behind a host's proxy the last hop is plain HTTP. A false header here only costs its sender the cookie.
+        secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").startswith("https")
+        answer.set_cookie("session", token, httponly=True, samesite="strict", max_age=SESSION_HOURS * 3600, secure=secure)
+        return answer
 
     def same_site(request: Request):
         """SameSite cookies still travel between ports of one host, so writes also check where they came from."""
@@ -215,58 +256,72 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
     def health():
         return {"ok": True}
 
+    @app.get("/api/demo")
+    def is_demo():
+        return {"demo": demos is not None}
+
+    @app.post("/api/demo", dependencies=[Depends(same_site)])
+    def start_demo(request: Request):
+        if demos is None:
+            raise Refused(ErrorCode.NOT_FOUND, "This hub is not a demo.")
+        token = request.cookies.get("session")
+        if demos.find(token) is None:
+            token = demos.open()
+        return with_cookie(JSONResponse({"name": "coordinator"}, 201), request, token)
+
     @app.post("/api/login", dependencies=[Depends(same_site)])
     async def login(request: Request):
+        if demos:
+            raise Refused(ErrorCode.NOT_FOUND, "The demo has no PIN. Start it from the first page.")
         try:
             sent = Login.model_validate_json(await _body(request))
         except ValidationError as err:
             raise Refused(ErrorCode.INVALID, "Send a name and a PIN.") from err
         address = request.client.host if request.client else ""
         mark = wrong.begin(address)
-        token = await run_in_threadpool(engine.log.login, sent.name, sent.pin)
+        token = await run_in_threadpool(main.engine.log.login, sent.name, sent.pin)
         if token is None:
             raise Refused(ErrorCode.UNAUTHENTICATED, "That name and PIN do not match.")
         wrong.succeeded(address, mark)
-        answer = JSONResponse({"name": sent.name})
-        answer.set_cookie("session", token, httponly=True, samesite="strict", max_age=SESSION_HOURS * 3600,
-                          secure=request.url.scheme == "https")
-        return answer
+        return with_cookie(JSONResponse({"name": sent.name}), request, token)
 
     @app.post("/api/logout", dependencies=[Depends(same_site)])
     def logout(request: Request, _=Depends(user)):
-        engine.log.logout(request.cookies.get("session"))
+        (demos.leave if demos else main.engine.log.logout)(request.cookies.get("session"))
         answer = JSONResponse({"ok": True})
         answer.delete_cookie("session", httponly=True, samesite="strict")
         return answer
 
     # ---- the plan
     @app.get("/api/view")
-    def view(_=Depends(user)):
-        return JSONResponse(engine.view())
+    def view(at=Depends(user)):
+        return JSONResponse(at.hub.engine.view())
 
     @app.post("/api/commands", dependencies=[Depends(same_site)])
-    async def commands(request: Request, who=Depends(user)):
-        buckets.take(who)
+    async def commands(request: Request, at=Depends(user)):
+        at.hub.buckets.take(at.who)
+        roomy(at)
         text = await _body(request)
-        return JSONResponse(await run_in_threadpool(engine.submit, text, who))
+        return JSONResponse(await run_in_threadpool(at.hub.engine.submit, text, at.who))
 
     @app.post("/api/plans", dependencies=[Depends(same_site)])
-    def plans(who=Depends(user)):
+    def plans(at=Depends(user)):
+        roomy(at)
         with seat("plan"):
-            return JSONResponse(engine.propose(who), 201)
+            return JSONResponse(at.hub.engine.propose(at.who), 201)
 
     @app.get("/api/quote")
-    def quote(_=Depends(user)):
+    def quote(at=Depends(user)):
         with seat("quote"):
-            return JSONResponse(engine.quote())
+            return JSONResponse(at.hub.engine.quote())
 
     @app.get("/api/compare")
-    def compare(_=Depends(user)):
-        return JSONResponse(engine.compare())
+    def compare(at=Depends(user)):
+        return JSONResponse(at.hub.engine.compare())
 
     @app.get("/api/replay")
-    def replay(_=Depends(user)):
-        return JSONResponse(engine.replay())
+    def replay(at=Depends(user)):
+        return JSONResponse(at.hub.engine.replay())
 
     # ---- chaos drills
     @app.get("/api/chaos")
@@ -275,26 +330,29 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
         return JSONResponse([{"name": n, "title": c.title, "injects": c.injects} for n, c in CASES.items()])
 
     @app.post("/api/chaos/{name}", dependencies=[Depends(same_site)])
-    def run_drill(name: str, target: Literal["live", "sandbox"] = "sandbox", _=Depends(user)):
+    def run_drill(name: str, target: Literal["live", "sandbox"] = "sandbox", at=Depends(user)):
         from . import chaos
+        hub = at.hub
+        roomy(at)
         if name != "all" and name not in chaos.CASES:
             raise Refused(ErrorCode.NOT_FOUND, "There is no drill with that name.")
-        if not drill.acquire(blocking=False):
+        if not hub.drill.acquire(blocking=False):
             raise Refused(ErrorCode.RATE_LIMITED, "Another drill is still running.")
         try:
             if name != "all" and target == "live":
-                verdicts = [chaos.run(engine, name)]
+                verdicts = [chaos.run(hub.engine, name)]
             else:
-                verdicts = _in_sandbox(chaos, name)
+                verdicts = _in_sandbox(chaos, name, demos and demos.supervisor)
         finally:
-            drill.release()
+            hub.drill.release()
         for verdict in verdicts:
-            engine.emit("chaos", verdict)
+            hub.engine.emit("chaos", verdict)
         return JSONResponse(verdicts if name == "all" else verdicts[0])
 
     # ---- live updates
     @app.get("/api/stream")
-    async def events(request: Request, _=Depends(user)):
+    async def events(request: Request, at=Depends(user)):
+        engine, stream = at.hub.engine, at.hub.stream
         last = request.headers.get("last-event-id", "")
         queue, missed = stream.join(int(last) if last.isascii() and last.isdigit() and len(last) < 16 else None)
         token = request.cookies.get("session")
@@ -315,7 +373,7 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
                         return
                     if time.monotonic() - checked > 15:         # signing out also ends the stream
                         checked = time.monotonic()
-                        if await run_in_threadpool(engine.log.who, token) is None:
+                        if await run_in_threadpool(signed_in, token, False) is None:
                             return
                     yield text
             finally:
@@ -325,7 +383,7 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
     # ---- guests
     @app.get("/api/tickets/{code}")
     def ticket(code: str):
-        return JSONResponse(engine.ticket(code))
+        return JSONResponse((demos or main.engine).ticket(code))
 
     @app.get("/t/{code}")
     def ticket_page(code: str):
@@ -338,9 +396,10 @@ def create_app(db_path=None, start_plugs=True, supervisor=None):
     return app
 
 
-def _in_sandbox(chaos, name):
-    """Run drills on throwaway hubs with their own solver, so the live one never waits for them."""
-    solver, opened = Supervisor(), []
+def _in_sandbox(chaos, name, shared=None):
+    """Run drills on throwaway hubs with their own solver, so the live one never waits for them.
+    The public demo shares its solver instead, because a small server has no memory for another."""
+    solver, opened = shared or Supervisor(), []
 
     def factory():
         opened.append(Engine(":memory:", solver))
@@ -350,4 +409,5 @@ def _in_sandbox(chaos, name):
     finally:
         for sandbox in opened:
             sandbox.close()
-        solver.close()
+        if not shared:
+            solver.close()

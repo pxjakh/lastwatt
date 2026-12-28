@@ -1,0 +1,10 @@
+# Public demo on Render's free plan: https://render.com/deploy?repo=https://github.com/pxjakh/lastwatt
+services:
+  - type: web
+    name: lastwatt
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: LASTWATT_DEMO        # no PIN: every visitor gets a private hub in memory
+        value: "1"

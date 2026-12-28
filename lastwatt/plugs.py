@@ -15,6 +15,7 @@ class Plugs:
         self.engine, self.every = engine, every
         self.true_watts: dict[int, float] = {}        # outlet -> what the device really draws
         self.muted: set[int] = set()                  # outlets that send nothing
+        self.watched = lambda: True                   # the public demo rests its plugs while nobody looks
         self._noise = random.Random(seed)
         self._owner: dict[int, str] = {}
         self._seq: dict[int, int] = {}
@@ -59,6 +60,8 @@ class Plugs:
 
     def _loop(self):
         while not self._stop.wait(self.every):
+            if not self.watched():
+                continue
             for step in (self.tick, self.engine.check_meters,
                          lambda: self.engine.emit("meters", self.engine.meter_rows())):
                 try:
